@@ -1,0 +1,726 @@
+# CampusMarket
+
+**A second-hand marketplace for students**: textbooks, problem sets, laptops and lab equipment, with an AI module that suggests a fair asking price.
+
+---
+
+## Table of Contents
+
+1. [Team](#1-team)
+2. [Project Overview](#2-project-overview)
+3. [Technology Stack](#3-technology-stack)
+4. [Domain Model](#4-domain-model)
+5. [Business Rules](#5-business-rules)
+6. [Use Cases](#6-use-cases)
+7. [Architecture](#7-architecture)
+8. [API Specification](#8-api-specification)
+9. [AI Module — SuggestPrice](#9-ai-module--suggestprice)
+10. [Testing Strategy](#10-testing-strategy)
+11. [Project Plan](#11-project-plan)
+12. [Development Workflow](#12-development-workflow)
+13. [Open Decisions](#13-open-decisions)
+
+---
+
+## 1. Team
+
+| Member | Responsibility |
+|--------|----------------|
+| **Păpădie Alexia** | Listing slices (CreateListing, PublishListing, GetListings, GetListingById), ConfirmSale, SuggestPrice integration (`IPriceSuggester`, fake, fallback, endpoint) |
+| **Alexa Ioana Ștefania** | Member and Reservation slices (CreateMember, ReserveListing, CancelReservation, GetMyReservations), 48h reservation expiry |
+| **Moșneguțu Laura** | Infrastructure (EF Core, Repository, Unit of Work, `Result<T>`), concurrency rule (R8) with its integration test |
+| **Mario Espejo** | ML model: synthetic dataset, baseline, Train and Evaluate tools, retraining on real sales |
+
+Shared responsibilities apply to every member, for their own work:
+- unit tests and integration tests;
+- Postman requests;
+- the corresponding README section;
+- at least one Pull Request review per week.
+
+---
+
+## 2. Project Overview
+
+CampusMarket lets students sell and buy used study materials on campus.
+
+### Main features
+
+**Sellers**
+- Create listings as drafts and publish them when ready.
+- Receive an AI-based price suggestion before setting the asking price.
+- Confirm the sale once a buyer has reserved the item.
+
+**Buyers**
+- Browse listings with category and price filters, with paging.
+- Reserve a listing. The reservation holds the item for **48 hours**.
+
+### Hard rule
+
+When two buyers reserve the same listing at the same moment, **exactly one succeeds**. The other receives `409 Conflict`. Optimistic concurrency guarantees this.
+
+### AI module
+
+**SuggestPrice** is an ML.NET regression model trained on past sales. It answers the question every seller has: *"what should I ask for it?"*
+
+The suggestion is advisory only. The seller always sets the final price.
+
+---
+
+## 3. Technology Stack
+
+| Area | Choice |
+|------|--------|
+| Runtime / API | .NET 10, Minimal APIs |
+| Code organization | Vertical slices |
+| Application layer | CQRS with hand-written command and query handlers |
+| Persistence | EF Core + SQLite, Repository + Unit of Work |
+| Error handling | `Result<T>` for expected errors; exceptions only for unexpected failures |
+| Time | `TimeProvider` for all clock-dependent logic |
+| Machine learning | ML.NET (`Microsoft.ML`, `Microsoft.ML.FastTree`) |
+| Testing | xUnit with hand-written fakes, `FakeTimeProvider`, `WebApplicationFactory` |
+| API testing | Postman collections |
+
+---
+
+## 4. Domain Model
+
+### 4.1 Aggregates
+
+| Aggregate | Attributes | Notes |
+|-----------|------------|-------|
+| **Member** | Id, Name, Email | Email is unique. A member can be both seller and buyer. |
+| **Listing** | Id, SellerId, Title, Category, Condition, AskingPrice, OriginalPrice, AgeInMonths, Status, SoldPrice, Version | `Version` is the optimistic concurrency token. `SoldPrice` is set only when the listing is sold. |
+| **Reservation** | Id, ListingId, BuyerId, CreatedAt, ExpiresAt, Status | `ExpiresAt = CreatedAt + 48h` |
+
+### 4.2 Enumerations
+
+| Enum | Values |
+|------|--------|
+| Category | `Textbooks`, `ProblemSets`, `Laptops`, `LabEquipment`, `Other` |
+| Condition | `New`, `Good`, `Worn` |
+| ListingStatus | `Draft`, `Active`, `Reserved`, `Sold` |
+| ReservationStatus | `Active`, `Cancelled`, `Completed`, `Expired` |
+
+### 4.3 Class diagram
+
+```mermaid
+classDiagram
+    class Member {
+        +Guid Id
+        +string Name
+        +string Email
+    }
+    class Listing {
+        +Guid Id
+        +Guid SellerId
+        +string Title
+        +Category Category
+        +Condition Condition
+        +decimal AskingPrice
+        +decimal OriginalPrice
+        +int AgeInMonths
+        +ListingStatus Status
+        +decimal SoldPrice
+        +int Version
+        +Publish() Result
+        +Reserve(buyerId) Result
+        +ReleaseReservation() Result
+        +MarkSold(price) Result
+    }
+    class Reservation {
+        +Guid Id
+        +Guid ListingId
+        +Guid BuyerId
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset ExpiresAt
+        +ReservationStatus Status
+        +IsActive(now) bool
+        +Cancel() Result
+        +Complete() Result
+        +Expire() Result
+    }
+    Member "1" --> "0..*" Listing : sells
+    Member "1" --> "0..*" Reservation : holds
+    Listing "1" --> "0..*" Reservation : is reserved by
+```
+
+### 4.4 Database schema
+
+```mermaid
+erDiagram
+    MEMBER ||--o{ LISTING : sells
+    MEMBER ||--o{ RESERVATION : holds
+    LISTING ||--o{ RESERVATION : has
+
+    MEMBER {
+        guid Id PK
+        string Name
+        string Email UK
+    }
+    LISTING {
+        guid Id PK
+        guid SellerId FK
+        string Title
+        int Category
+        int Condition
+        decimal AskingPrice
+        decimal OriginalPrice
+        int AgeInMonths
+        int Status
+        decimal SoldPrice "nullable"
+        int Version "concurrency token"
+    }
+    RESERVATION {
+        guid Id PK
+        guid ListingId FK
+        guid BuyerId FK
+        datetime CreatedAt
+        datetime ExpiresAt
+        int Status
+    }
+```
+
+### 4.5 Listing lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Draft : CreateListing
+    Draft --> Active : PublishListing
+    Active --> Reserved : ReserveListing
+    Reserved --> Active : CancelReservation
+    Reserved --> Active : reservation expired after 48h
+    Reserved --> Sold : ConfirmSale
+    Sold --> [*]
+```
+
+### 4.6 Reservation lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Active : ReserveListing
+    Active --> Cancelled : CancelReservation
+    Active --> Expired : now >= ExpiresAt
+    Active --> Completed : ConfirmSale
+    Cancelled --> [*]
+    Expired --> [*]
+    Completed --> [*]
+```
+
+---
+
+## 5. Business Rules
+
+| ID | Rule | Enforced in | Response |
+|----|------|-------------|----------|
+| R1 | Only a `Draft` listing can be published | `Listing.Publish()` | 400 `Listing.NotDraft` |
+| R2 | Only an `Active` listing can be reserved | `Listing.Reserve()` | 409 `Listing.NotAvailable` |
+| R3 | A seller cannot reserve their own listing | `Listing.Reserve()` | 400 `Reservation.OwnListing` |
+| R4 | A sold listing cannot be reserved | `Listing.Reserve()` | 409 `Listing.Sold` |
+| R5 | A buyer can hold at most **3** active reservations | `ReserveListing` handler | 400 `Reservation.LimitReached` |
+| R6 | A reservation expires **48h** after creation | `Reservation.IsActive(now)` via `TimeProvider` | — |
+| R7 | Only the seller can confirm a sale, and only for a `Reserved` listing | `ConfirmSale` handler | 403 / 409 |
+| R8 | **Hard rule:** concurrent reservations of the same listing — only one succeeds | EF Core concurrency token on `Version` | 409 `Listing.ConcurrencyConflict` |
+
+### Reservation expiry (R6)
+
+Expiry is evaluated lazily, without a background job. A reservation is considered active only while:
+
+```
+Status == Active  &&  now < ExpiresAt
+```
+
+`now` comes from the injected `TimeProvider`.
+
+When a handler finds a `Reserved` listing whose reservation is past `ExpiresAt`, it does two things before continuing:
+
+1. Marks the reservation as `Expired`.
+2. Returns the listing to `Active`.
+
+This keeps the behaviour deterministic and fully testable with `FakeTimeProvider`.
+
+### Concurrency control (R8)
+
+SQLite has no `rowversion` type, so `Version` is an `int` configured with `.IsConcurrencyToken()`.
+
+1. The domain increments `Version` on every state change.
+2. EF Core issues `UPDATE ... WHERE Id = @id AND Version = @originalVersion`.
+3. If no row is affected, EF Core throws `DbUpdateConcurrencyException`.
+4. The Unit of Work catches the exception and returns a `Conflict` result.
+5. The endpoint maps the `Conflict` result to `409`.
+
+---
+
+## 6. Use Cases
+
+### 6.1 Actors
+
+| Actor | Description |
+|-------|-------------|
+| **Seller** | Member who creates, prices, publishes and sells listings |
+| **Buyer** | Member who browses and reserves listings |
+| **System clock** | Triggers reservation expiry after 48h |
+| **Price model** | Provides a price suggestion; never takes decisions |
+
+### 6.2 Use case diagram
+
+```mermaid
+flowchart LR
+    Seller(["👤 Seller"])
+    Buyer(["👤 Buyer"])
+    Clock(["⏱ System clock"])
+    Model(["🤖 Price model"])
+
+    subgraph System["CampusMarket"]
+        UC1(("Register member"))
+        UC2(("Create listing"))
+        UC3(("Get price suggestion"))
+        UC4(("Publish listing"))
+        UC5(("Browse listings"))
+        UC6(("View listing details"))
+        UC7(("Reserve listing"))
+        UC8(("Cancel reservation"))
+        UC9(("Confirm sale"))
+        UC10(("View my reservations"))
+        UC11(("Expire reservation"))
+    end
+
+    Seller --- UC1
+    Seller --- UC2
+    Seller --- UC3
+    Seller --- UC4
+    Seller --- UC9
+    Buyer --- UC1
+    Buyer --- UC5
+    Buyer --- UC6
+    Buyer --- UC7
+    Buyer --- UC8
+    Buyer --- UC10
+    Clock --- UC11
+    UC3 --- Model
+```
+
+### 6.3 Use case specifications
+
+#### UC1 — Register member
+| | |
+|---|---|
+| **Slice** | `CreateMember` |
+| **Actor** | Seller / Buyer |
+| **Main flow** | The user submits a name and an email. The system creates the member and returns `201`. |
+| **Alternative flows** | Email already registered → `409`. Invalid data → `400`. |
+
+#### UC2 — Create listing
+| | |
+|---|---|
+| **Slice** | `CreateListing` |
+| **Actor** | Seller |
+| **Precondition** | The seller exists. |
+| **Main flow** | The seller submits title, category, condition, original price, age and asking price. The listing is created with status `Draft`. |
+| **Alternative flows** | Invalid data → `400`. |
+
+#### UC3 — Get price suggestion (AI)
+| | |
+|---|---|
+| **Slice** | `SuggestPrice` |
+| **Actor** | Seller |
+| **Main flow** | The seller submits category, condition, age and original price. The system returns a suggested price and a range (± RMSE). |
+| **Alternative flows** | Model unavailable → the average price per category is returned with `mode: "baseline"`. |
+| **Postcondition** | Nothing is changed; the seller decides the asking price. |
+
+#### UC4 — Publish listing
+| | |
+|---|---|
+| **Slice** | `PublishListing` |
+| **Actor** | Seller |
+| **Precondition** | The listing is `Draft` and belongs to the seller. |
+| **Main flow** | The listing becomes `Active` and visible to buyers. |
+| **Alternative flows** | Not a draft → `400`. Not the owner → `403`. |
+
+#### UC5 — Browse listings
+| | |
+|---|---|
+| **Slice** | `GetListings` |
+| **Actor** | Buyer |
+| **Main flow** | The buyer filters by category and price range. The system returns a paged list of `Active` listings. |
+| **Alternative flows** | No results → `200` with an empty page. |
+
+#### UC6 — View listing details
+| | |
+|---|---|
+| **Slice** | `GetListingById` |
+| **Actor** | Buyer |
+| **Main flow** | The system returns the listing details. |
+| **Alternative flows** | Listing not found → `404`. |
+
+#### UC7 — Reserve listing
+| | |
+|---|---|
+| **Slice** | `ReserveListing` |
+| **Actor** | Buyer |
+| **Precondition** | The listing is `Active`. The buyer has fewer than 3 active reservations. |
+| **Main flow** | A reservation is created, expiring in 48h. The listing becomes `Reserved`. The system returns `201`. |
+| **Alternative flows** | Own listing → `400`. Limit reached → `400`. Already reserved or sold → `409`. **Concurrent reservation → `409`.** |
+
+#### UC8 — Cancel reservation
+| | |
+|---|---|
+| **Slice** | `CancelReservation` |
+| **Actor** | Buyer |
+| **Precondition** | The reservation is active and belongs to the buyer. |
+| **Main flow** | The reservation becomes `Cancelled`. The listing returns to `Active`. |
+| **Alternative flows** | Not the owner → `403`. Reservation already inactive → `409`. |
+
+#### UC9 — Confirm sale
+| | |
+|---|---|
+| **Slice** | `ConfirmSale` |
+| **Actor** | Seller |
+| **Precondition** | The listing is `Reserved` with an active reservation. |
+| **Main flow** | The listing becomes `Sold` and `SoldPrice` is recorded. The reservation becomes `Completed`. |
+| **Alternative flows** | Not the owner → `403`. Reservation expired → `409`. |
+
+#### UC10 — View my reservations
+| | |
+|---|---|
+| **Slice** | `GetMyReservations` |
+| **Actor** | Buyer |
+| **Main flow** | The system returns all reservations of the buyer. Expired reservations are shown as `Expired`. |
+
+#### UC11 — Expire reservation
+| | |
+|---|---|
+| **Trigger** | System clock (lazy evaluation inside handlers) |
+| **Main flow** | A reservation past `ExpiresAt` becomes `Expired`. The listing returns to `Active`. |
+
+### 6.4 Sequence diagram — reserve listing (happy path)
+
+```mermaid
+sequenceDiagram
+    actor Buyer
+    participant EP as Endpoint
+    participant H as ReserveListingHandler
+    participant L as Listing
+    participant UoW as UnitOfWork
+    participant DB as SQLite
+
+    Buyer->>EP: POST /api/listings/{id}/reservations
+    EP->>H: ReserveListingCommand
+    H->>UoW: get listing + buyer active reservations
+    UoW->>DB: SELECT
+    DB-->>UoW: rows
+    H->>L: Reserve(buyerId)
+    L-->>H: Result.Success (Status = Reserved, Version + 1)
+    H->>UoW: add Reservation, SaveChanges
+    UoW->>DB: UPDATE Listing ... WHERE Version = old; INSERT Reservation
+    DB-->>UoW: 1 row affected
+    H-->>EP: Result.Success(reservationId)
+    EP-->>Buyer: 201 Created
+```
+
+### 6.5 Sequence diagram — concurrent reservation (hard rule)
+
+```mermaid
+sequenceDiagram
+    actor A as Buyer A
+    actor B as Buyer B
+    participant API as ReserveListingHandler
+    participant DB as SQLite
+
+    par Simultaneous requests
+        A->>API: POST /api/listings/42/reservations
+    and
+        B->>API: POST /api/listings/42/reservations
+    end
+    API->>DB: read Listing 42 (Version = 3) for A
+    API->>DB: read Listing 42 (Version = 3) for B
+    API->>DB: UPDATE ... SET Version = 4 WHERE Version = 3 (A)
+    DB-->>API: 1 row affected
+    API-->>A: 201 Created
+    API->>DB: UPDATE ... SET Version = 4 WHERE Version = 3 (B)
+    DB-->>API: 0 rows affected
+    Note over API: DbUpdateConcurrencyException → Result.Conflict
+    API-->>B: 409 Conflict
+```
+
+---
+
+## 7. Architecture
+
+### 7.1 Layered view of a slice
+
+```mermaid
+flowchart LR
+    C(["Client / Postman"]) --> E["Endpoint<br/>no logic"]
+    E --> H["CQRS Handler"]
+    H --> D["Domain<br/>Member · Listing · Reservation"]
+    H --> R["Repositories"]
+    R --> U["Unit of Work"]
+    U --> DB[("SQLite")]
+    H --> T["TimeProvider"]
+```
+
+Each slice owns its request, handler, validator and endpoint. Slices do not call each other; shared logic lives in the domain.
+
+### 7.2 AI module architecture
+
+The handler depends only on the interface (port). The AI implementation can be swapped without changing the handler.
+
+```mermaid
+flowchart LR
+    E["Endpoint<br/>no logic"] --> H["SuggestPrice Handler<br/>asks for a suggestion"]
+    H --> I["IPriceSuggester<br/>interface · port"]
+    I --> ML["MlNetPriceSuggester<br/>price-model.zip from Train"]
+    I --> F["FakePriceSuggester<br/>deterministic, for tests"]
+    H -. "model unavailable" .-> B["Non-AI fallback<br/>average price per category"]
+```
+
+The implementation is selected from `appsettings.json`:
+
+```json
+{
+  "Ai": {
+    "Provider": "MlNet",
+    "ModelPath": "models/price-model.zip"
+  }
+}
+```
+
+### 7.3 Solution structure
+
+```
+CampusMarket/
+├── src/
+│   ├── CampusMarket.Api/
+│   │   ├── Common/              Result<T>, Error, Result → HTTP mapping
+│   │   ├── Domain/              Member, Listing, Reservation, enums
+│   │   ├── Infrastructure/      AppDbContext, repositories, UnitOfWork, migrations
+│   │   ├── Features/
+│   │   │   ├── Members/         CreateMember
+│   │   │   ├── Listings/        CreateListing, PublishListing, GetListings, GetListingById
+│   │   │   ├── Reservations/    ReserveListing, CancelReservation, ConfirmSale, GetMyReservations
+│   │   │   └── Pricing/         SuggestPrice, IPriceSuggester and implementations
+│   │   └── Program.cs
+│   ├── CampusMarket.Train/      console app: CSV → price-model.zip
+│   └── CampusMarket.Evaluate/   console app: metrics vs baseline
+├── data/
+│   └── synthetic-sales.csv      SYNTHETIC DATA
+├── tests/
+│   ├── CampusMarket.UnitTests/
+│   └── CampusMarket.IntegrationTests/
+├── postman/
+│   └── CampusMarket.postman_collection.json
+└── README.md
+```
+
+---
+
+## 8. API Specification
+
+| Method | Route | Slice | Success |
+|--------|-------|-------|---------|
+| `POST` | `/api/members` | CreateMember | 201 |
+| `POST` | `/api/listings` | CreateListing | 201 |
+| `POST` | `/api/listings/{id}/publish` | PublishListing | 200 |
+| `GET` | `/api/listings?category=&minPrice=&maxPrice=&page=&pageSize=` | GetListings | 200 |
+| `GET` | `/api/listings/{id}` | GetListingById | 200 |
+| `POST` | `/api/listings/{id}/reservations` | ReserveListing | 201 |
+| `POST` | `/api/reservations/{id}/cancel` | CancelReservation | 200 |
+| `POST` | `/api/listings/{id}/confirm-sale` | ConfirmSale | 200 |
+| `GET` | `/api/members/{id}/reservations` | GetMyReservations | 200 |
+| `POST` | `/api/listings/price-suggestion` | SuggestPrice (AI) | 200 |
+
+### Error mapping
+
+| Result | HTTP status |
+|--------|-------------|
+| Validation error | 400 Bad Request |
+| Forbidden | 403 Forbidden |
+| Not found | 404 Not Found |
+| Conflict / concurrency | 409 Conflict |
+
+### Example — price suggestion
+
+**Request**
+
+```json
+POST /api/listings/price-suggestion
+{
+  "category": "Laptops",
+  "condition": "Good",
+  "ageInMonths": 24,
+  "originalPrice": 3500
+}
+```
+
+**Response**
+
+```json
+{
+  "suggestedPrice": 1850,
+  "min": 1620,
+  "max": 2080,
+  "mode": "model"
+}
+```
+
+---
+
+## 9. AI Module — SuggestPrice
+
+### 9.1 Model
+
+| Item | Decision |
+|------|----------|
+| Task | Regression |
+| Trainer | `FastTree` (`Microsoft.ML.FastTree`) |
+| Features | Category (one-hot), Condition (one-hot), AgeInMonths, OriginalPrice |
+| Label | SoldPrice |
+| Output | Suggested price, with range = suggestion ± RMSE measured on the test set |
+| Artifact | `price-model.zip`, produced by the Train tool and loaded at API startup |
+
+### 9.2 ML pipeline
+
+```mermaid
+flowchart LR
+    G["Synthetic data generator"] --> CSV[("synthetic-sales.csv")]
+    DB[("SQLite<br/>Listings with Status = Sold")] -- "export" --> CSV2[("real-sales.csv")]
+    CSV --> TR["Train tool<br/>FastTree regression"]
+    CSV2 --> TR
+    TR --> M["price-model.zip"]
+    M --> EV["Evaluate tool<br/>MAE · R² · RMSE vs baseline"]
+    M --> API["API<br/>MlNetPriceSuggester"]
+```
+
+### 9.3 Data
+
+| Phase | Source |
+|-------|--------|
+| Phase 1 | Synthetic dataset of about 1,000 rows, **clearly labelled SYNTHETIC** in the file name and in this README |
+| Phase 2 | Real sales exported from `Listing` rows with `Status = Sold` |
+
+### 9.4 Evaluation
+
+The **Evaluate** tool uses an 80/20 train/test split. It reports MAE, R² and RMSE for:
+
+- the model;
+- the baseline, which is the average sold price per category.
+
+| Metric | Model | Baseline |
+|--------|-------|----------|
+| MAE | _TBD_ | _TBD_ |
+| R² | _TBD_ | _TBD_ |
+| RMSE | _TBD_ | _TBD_ |
+
+If the model does not outperform the baseline, this is reported as a result rather than hidden.
+
+### 9.5 Design principles
+
+- **Advisory only.** The suggestion is never applied automatically. All business rules stay in the domain, independent of AI.
+- **Deterministic fake.** `FakePriceSuggester` uses a fixed formula, so no test depends on a trained model:
+  ```
+  OriginalPrice × conditionFactor × (1 − 0.01 × AgeInMonths)
+  ```
+- **Evaluation is not a unit test.** Model quality depends on data, so it is measured by the Evaluate tool, not asserted in xUnit.
+- **Graceful degradation.** If the model file is missing, the endpoint returns the baseline with `mode: "baseline"`.
+
+### 9.6 Known pitfalls
+
+| Pitfall | Mitigation |
+|---------|------------|
+| **Cold start**: a category with no sales | Fall back to the category baseline or the global average |
+| **Synthetic data circularity**: the model learns the generator's own formula | Report synthetic results separately; retrain on real sales |
+| **Overfitting** on a small dataset | Limit the number of trees and leaves; compare train and test error |
+
+---
+
+## 10. Testing Strategy
+
+| Level | Scope | Tools |
+|-------|-------|-------|
+| **Unit** | Domain rules R1–R7; handlers with fake repositories; 48h expiry | xUnit, hand-written fakes, `FakeTimeProvider` |
+| **Integration** | Real SQLite database. **R8 concurrency test:** two `DbContext` instances reserve the same listing, and exactly one succeeds | xUnit, `WebApplicationFactory` |
+| **API** | Every endpoint: happy path and main error cases | Postman collection |
+| **AI** | Handlers tested with `FakePriceSuggester`; model quality measured by the Evaluate tool | xUnit, Evaluate tool |
+
+---
+
+## 11. Project Plan
+
+```mermaid
+gantt
+    title CampusMarket — semester plan
+    dateFormat  YYYY-MM-DD
+    axisFormat  %d %b
+
+    section Setup
+    Planning, repository, README        :active,  p1, 2026-10-12, 7d
+    Solution skeleton, EF Core, UoW     :         p2, 2026-10-19, 7d
+
+    section Business slices
+    Members and Listings (write)        :         s1, 2026-10-26, 7d
+    Listings (read, filters, paging)    :         s2, 2026-11-02, 7d
+    Reservations                        :         s3, 2026-11-09, 7d
+    Hard rule — concurrency             :crit,    s4, 2026-11-16, 7d
+    ConfirmSale and expiry              :         s5, 2026-11-23, 7d
+
+    section AI module
+    ML.NET compatibility check          :         a0, 2026-10-19, 7d
+    Synthetic dataset and baseline      :         a1, 2026-10-26, 14d
+    Train and Evaluate tools            :         a2, 2026-11-09, 14d
+    SuggestPrice integration            :         a3, 2026-11-30, 7d
+    Retraining on real sales            :         a4, 2026-12-07, 7d
+
+    section Delivery
+    Postman and integration tests       :         d1, 2026-11-30, 14d
+    Hardening                           :         d2, 2026-12-14, 7d
+    Winter break                        :done,    br, 2026-12-21, 14d
+    Final documentation                 :         d3, 2027-01-04, 7d
+    Final presentation                  :milestone, d4, 2027-01-11, 1d
+```
+
+| Week | Milestone | Owner |
+|------|-----------|-------|
+| W3 | Planning, private repository, README | All |
+| W4 | Solution skeleton, `Result<T>`, EF Core, Repository + UoW | Laura |
+| W4 | ML.NET compatibility check on `net10.0` | Mario |
+| W5 | CreateMember | Ioana |
+| W5 | CreateListing, PublishListing | Alexia |
+| W5–W6 | Synthetic dataset, baseline | Mario |
+| W6 | GetListings, GetListingById | Alexia |
+| W7 | ReserveListing, CancelReservation, GetMyReservations | Ioana |
+| W7–W8 | Train and Evaluate tools | Mario |
+| W8 | **Hard rule:** concurrency token, 409 mapping, concurrency test | Laura |
+| W9 | ConfirmSale | Alexia |
+| W9 | Lazy reservation expiry | Ioana |
+| W10 | SuggestPrice integration, fallback | Alexia |
+| W10–W11 | Postman collection and integration tests, each for own slices | Alexia, Ioana, Laura |
+| W11 | Retraining on real sales | Mario |
+| W12 | Hardening | All |
+| — | Winter break (21 Dec – 3 Jan) | — |
+| W13 | Final documentation, demo rehearsal | All |
+| W14 | **Final presentation** | All |
+
+---
+
+## 12. Development Workflow
+
+- **Branches.** `main` is protected. Work is done on `feature/<slice-name>` branches.
+- **Pull Requests.** Every change is merged through a Pull Request approved by at least one other member.
+- **Issues.** Each slice is a GitHub Issue assigned to its owner.
+- **Definition of Done.** A slice is done when it has:
+  - handler, validator and endpoint;
+  - unit tests;
+  - a Postman request;
+  - an approved Pull Request.
+
+---
+
+## 13. Open Decisions
+
+| Topic | Current proposal |
+|-------|------------------|
+| Reservation duration | 48 hours |
+| Maximum active reservations per buyer | 3 |
+| Categories | Textbooks, ProblemSets, Laptops, LabEquipment, Other |
+| ML.NET on `net10.0` | To be verified in W3 |
+| Identification of the acting member | `memberId` in the request; no authentication in scope |
