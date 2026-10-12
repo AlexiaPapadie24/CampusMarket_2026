@@ -411,7 +411,7 @@ sequenceDiagram
     H->>L: Reserve(buyerId)
     L-->>H: Result.Success (Status = Reserved, Version + 1)
     H->>UoW: add Reservation, SaveChanges
-    UoW->>DB: UPDATE Listing ... WHERE Version = old; INSERT Reservation
+    UoW->>DB: UPDATE Listing WHERE Version = old, INSERT Reservation
     DB-->>UoW: 1 row affected
     H-->>EP: Result.Success(reservationId)
     EP-->>Buyer: 201 Created
