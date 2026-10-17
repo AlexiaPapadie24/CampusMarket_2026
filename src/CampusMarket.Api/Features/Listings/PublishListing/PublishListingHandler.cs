@@ -1,0 +1,45 @@
+using CampusMarket.Api.Common;
+using CampusMarket.Api.Domain;
+using CampusMarket.Api.Infrastructure;
+
+namespace CampusMarket.Api.Features.Listings.PublishListing;
+
+public sealed class PublishListingHandler
+{
+    private readonly IListingRepository _listings;
+    private readonly IUnitOfWork _unitOfWork;
+
+    public PublishListingHandler(IListingRepository listings, IUnitOfWork unitOfWork)
+    {
+        _listings = listings;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<Result<Listing>> HandleAsync(PublishListingCommand command, CancellationToken cancellationToken = default)
+    {
+        var listing = await _listings.GetByIdAsync(command.ListingId, cancellationToken);
+        if (!listing.IsSuccess)
+            return listing;
+
+        // UC4 — only the owner can publish.
+        if (listing.Value.SellerId != command.SellerId)
+            return Result<Listing>.Failure(Error.Forbidden(
+                "Listing.NotOwner",
+                "Only the owner of the listing can publish it."));
+
+        // R1 — the domain owns the state check.
+        var published = listing.Value.Publish();
+        if (!published.IsSuccess)
+            return Result<Listing>.Failure(published.Error!);
+
+        var updated = await _listings.UpdateAsync(listing.Value, cancellationToken);
+        if (!updated.IsSuccess)
+            return Result<Listing>.Failure(updated.Error!);
+
+        var saved = await _unitOfWork.SaveChangesAsync(cancellationToken);
+        if (!saved.IsSuccess)
+            return Result<Listing>.Failure(saved.Error!);
+
+        return Result<Listing>.Success(listing.Value);
+    }
+}

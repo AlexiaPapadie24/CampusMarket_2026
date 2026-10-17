@@ -724,3 +724,9 @@ gantt
 | Categories | Textbooks, ProblemSets, Laptops, LabEquipment, Other |
 | ML.NET on `net10.0` | To be verified in W3 |
 | Identification of the acting member | `memberId` in the request; no authentication in scope |
+
+## Running the API and the Postman collection
+
+1. Run the API with `dotnet run --project src/CampusMarket.Api`.
+2. It listens on `http://localhost:5080` (see `src/CampusMarket.Api/Properties/launchSettings.json`).
+3. Import the Postman collection via Import → select `postman/CampusMarket.postman_collection.json`.
