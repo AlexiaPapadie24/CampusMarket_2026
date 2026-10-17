@@ -28,7 +28,11 @@ public sealed class CreateMemberHandler
                 "Member.EmailExists",
                 $"Email '{command.Email}' is already registered."));
 
-        var member = Member.Create(command.Name, command.Email);
+        var created = Member.Create(command.Name, command.Email);
+        if (!created.IsSuccess)
+            return Result<Member>.Failure(created.Error!);
+
+        var member = created.Value;
 
         var added = await _members.AddAsync(member, cancellationToken);
         if (!added.IsSuccess)

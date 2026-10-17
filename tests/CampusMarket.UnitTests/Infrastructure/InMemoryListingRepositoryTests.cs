@@ -16,7 +16,7 @@ public class InMemoryListingRepositoryTests
         await repository.AddAsync(listing);
 
         var duplicate = TestData.Draft(sellerId, "Impostor");
-        duplicate.Id = listing.Id;
+        TestData.WithId(duplicate, listing.Id);
 
         var result = await repository.AddAsync(duplicate);
 

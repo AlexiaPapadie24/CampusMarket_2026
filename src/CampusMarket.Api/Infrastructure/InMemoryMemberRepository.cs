@@ -14,7 +14,7 @@ public sealed class InMemoryMemberRepository : IMemberRepository
 
     public Task<Result> AddAsync(Member member, CancellationToken cancellationToken = default)
     {
-        if (EmailExists(member.Email, exceptId: member.Id))
+        if (EmailExists(member.Email.Value, exceptId: member.Id))
             return Task.FromResult(Result.Failure(Error.Conflict(
                 "Member.EmailExists",
                 $"Email '{member.Email}' is already registered.")));
@@ -36,7 +36,7 @@ public sealed class InMemoryMemberRepository : IMemberRepository
     public Task<Result<Member>> GetByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
         var member = _members.Values.FirstOrDefault(m =>
-            string.Equals(m.Email, email, StringComparison.OrdinalIgnoreCase));
+            string.Equals(m.Email.Value, email.Trim(), StringComparison.OrdinalIgnoreCase));
 
         return Task.FromResult(member is not null
             ? Result<Member>.Success(member)
@@ -55,7 +55,7 @@ public sealed class InMemoryMemberRepository : IMemberRepository
                 "Member.NotFound",
                 $"Member '{member.Id}' was not found.")));
 
-        if (EmailExists(member.Email, exceptId: member.Id))
+        if (EmailExists(member.Email.Value, exceptId: member.Id))
             return Task.FromResult(Result.Failure(Error.Conflict(
                 "Member.EmailExists",
                 $"Email '{member.Email}' is already registered.")));
@@ -73,5 +73,5 @@ public sealed class InMemoryMemberRepository : IMemberRepository
     private bool EmailExists(string email, Guid exceptId)
         => _members.Values.Any(m =>
             m.Id != exceptId &&
-            string.Equals(m.Email, email, StringComparison.OrdinalIgnoreCase));
+            string.Equals(m.Email.Value, email.Trim(), StringComparison.OrdinalIgnoreCase));
 }

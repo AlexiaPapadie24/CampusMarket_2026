@@ -23,8 +23,8 @@ public sealed class GetListingsHandler
         var filtered = all
             .Where(l => l.Status == ListingStatus.Active)
             .Where(l => query.Category is null || l.Category == query.Category)
-            .Where(l => query.MinPrice is null || l.AskingPrice >= query.MinPrice)
-            .Where(l => query.MaxPrice is null || l.AskingPrice <= query.MaxPrice)
+            .Where(l => query.MinPrice is null || l.AskingPrice.Amount >= query.MinPrice)
+            .Where(l => query.MaxPrice is null || l.AskingPrice.Amount <= query.MaxPrice)
             .OrderBy(l => l.Title, StringComparer.OrdinalIgnoreCase)
             .ToList();
 

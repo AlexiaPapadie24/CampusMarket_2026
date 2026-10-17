@@ -59,15 +59,15 @@ public sealed class ReserveListingHandler
         var activeCount = buyerReservations.Count(r => r.IsActive(now));
         if (activeCount >= MaxActiveReservationsPerBuyer)
             return Result<Reservation>.Failure(Error.Validation(
-                "Reservation.LimitReached",
-                $"A buyer can hold at most {MaxActiveReservationsPerBuyer} active reservations."));
+                $"A buyer can hold at most {MaxActiveReservationsPerBuyer} active reservations.",
+                "Reservation.LimitReached"));
 
         // R2, R3, R4 — the domain owns the state checks.
-        var reserved = listing.Value.Reserve(command.BuyerId);
+        var reserved = listing.Value.Reserve(command.BuyerId, now);
         if (!reserved.IsSuccess)
             return Result<Reservation>.Failure(reserved.Error!);
 
-        var reservation = Reservation.Create(listing.Value.Id, command.BuyerId, now);
+        var reservation = reserved.Value;
 
         var added = await _reservations.AddAsync(reservation, cancellationToken);
         if (!added.IsSuccess)
