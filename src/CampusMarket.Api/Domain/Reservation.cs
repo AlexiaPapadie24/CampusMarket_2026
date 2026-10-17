@@ -9,14 +9,17 @@ public class Reservation
 {
     public const int LifetimeHours = 48;
 
-    public Guid Id { get; set; }
-    public Guid ListingId { get; set; }
-    public Guid BuyerId { get; set; }
-    public DateTimeOffset CreatedAt { get; set; }
-    public DateTimeOffset ExpiresAt { get; set; }
-    public ReservationStatus Status { get; set; }
+    public Guid Id { get; private set; }
+    public Guid ListingId { get; private set; }
+    public Guid BuyerId { get; private set; }
+    public DateTimeOffset CreatedAt { get; private set; }
+    public DateTimeOffset ExpiresAt { get; private set; }
+    public ReservationStatus Status { get; private set; }
 
-    public static Reservation Create(Guid listingId, Guid buyerId, DateTimeOffset now) => new()
+    private Reservation() { } // EF Core
+
+    // Only the Listing aggregate creates reservations.
+    internal static Reservation Create(Guid listingId, Guid buyerId, DateTimeOffset now) => new()
     {
         Id = Guid.NewGuid(),
         ListingId = listingId,

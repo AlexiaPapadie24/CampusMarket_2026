@@ -26,10 +26,10 @@ public class UpdateMemberHandlerTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal("Ana Updated", result.Value.Name);
-        Assert.Equal("ana.updated@campus.edu", result.Value.Email);
+        Assert.Equal("ana.updated@campus.edu", result.Value.Email.Value);
 
         var stored = await _members.GetByIdAsync(member.Id);
-        Assert.Equal("ana.updated@campus.edu", stored.Value.Email);
+        Assert.Equal("ana.updated@campus.edu", stored.Value.Email.Value);
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public class UpdateMemberHandlerTests
             new UpdateMemberCommand(member.Id, "Ana Gomez", "ANA@campus.edu"));
 
         Assert.True(result.IsSuccess);
-        Assert.Equal("ANA@campus.edu", result.Value.Email);
+        Assert.Equal("ana@campus.edu", result.Value.Email.Value); // emails are normalized to lowercase
     }
 
     [Fact]

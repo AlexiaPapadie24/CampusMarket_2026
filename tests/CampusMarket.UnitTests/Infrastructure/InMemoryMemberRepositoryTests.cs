@@ -14,7 +14,7 @@ public class InMemoryMemberRepositoryTests
         await repository.AddAsync(member);
 
         var duplicate = TestData.NewMember("Ana clone", "ana.clone@campus.edu");
-        duplicate.Id = member.Id;
+        TestData.WithId(duplicate, member.Id);
 
         var result = await repository.AddAsync(duplicate);
 
@@ -57,7 +57,7 @@ public class InMemoryMemberRepositoryTests
         await repository.AddAsync(ana);
         await repository.AddAsync(bob);
 
-        ana.Email = "bob@campus.edu";
+        ana.Update(ana.Name, "bob@campus.edu");
         var result = await repository.UpdateAsync(ana);
 
         Assert.False(result.IsSuccess);
@@ -71,7 +71,7 @@ public class InMemoryMemberRepositoryTests
         var ana = TestData.NewMember("Ana", "ana@campus.edu");
         await repository.AddAsync(ana);
 
-        ana.Email = "ANA@campus.edu";
+        ana.Update(ana.Name, "ANA@campus.edu");
         var result = await repository.UpdateAsync(ana);
 
         Assert.True(result.IsSuccess);

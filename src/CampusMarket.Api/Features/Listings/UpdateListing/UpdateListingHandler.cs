@@ -1,5 +1,6 @@
 using CampusMarket.Api.Common;
 using CampusMarket.Api.Domain;
+using CampusMarket.Api.Domain.ValueObjects;
 using CampusMarket.Api.Infrastructure;
 
 namespace CampusMarket.Api.Features.Listings.UpdateListing;
@@ -26,12 +27,20 @@ public sealed class UpdateListingHandler
             return listing;
 
         // The domain rejects Reserved/Sold with Listing.NotEditable (409) and increments Version.
+        var askingPrice = Money.Create(command.AskingPrice);
+        if (!askingPrice.IsSuccess)
+            return Result<Listing>.Failure(askingPrice.Error!);
+
+        var originalPrice = Money.Create(command.OriginalPrice);
+        if (!originalPrice.IsSuccess)
+            return Result<Listing>.Failure(originalPrice.Error!);
+
         var updated = listing.Value.Update(
             command.Title,
             command.Category,
             command.Condition,
-            command.AskingPrice,
-            command.OriginalPrice,
+            askingPrice.Value,
+            originalPrice.Value,
             command.AgeInMonths);
 
         if (!updated.IsSuccess)

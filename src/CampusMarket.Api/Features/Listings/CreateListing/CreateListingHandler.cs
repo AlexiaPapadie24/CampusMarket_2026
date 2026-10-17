@@ -1,5 +1,6 @@
 using CampusMarket.Api.Common;
 using CampusMarket.Api.Domain;
+using CampusMarket.Api.Domain.ValueObjects;
 using CampusMarket.Api.Infrastructure;
 
 namespace CampusMarket.Api.Features.Listings.CreateListing;
@@ -31,14 +32,26 @@ public sealed class CreateListingHandler
         if (!seller.IsSuccess)
             return Result<Listing>.Failure(seller.Error!);
 
-        var listing = Listing.CreateDraft(
+        var askingPrice = Money.Create(command.AskingPrice);
+        if (!askingPrice.IsSuccess)
+            return Result<Listing>.Failure(askingPrice.Error!);
+
+        var originalPrice = Money.Create(command.OriginalPrice);
+        if (!originalPrice.IsSuccess)
+            return Result<Listing>.Failure(originalPrice.Error!);
+
+        var created = Listing.CreateDraft(
             command.SellerId,
             command.Title,
             command.Category,
             command.Condition,
-            command.AskingPrice,
-            command.OriginalPrice,
+            askingPrice.Value,
+            originalPrice.Value,
             command.AgeInMonths);
+        if (!created.IsSuccess)
+            return Result<Listing>.Failure(created.Error!);
+
+        var listing = created.Value;
 
         var added = await _listings.AddAsync(listing, cancellationToken);
         if (!added.IsSuccess)
