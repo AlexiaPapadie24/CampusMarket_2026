@@ -74,7 +74,7 @@ The suggestion is advisory only. The seller always sets the final price.
 | Runtime / API | .NET 10, Minimal APIs |
 | Code organization | Vertical slices |
 | Application layer | CQRS with hand-written command and query handlers |
-| Persistence | EF Core + SQLite, Repository + Unit of Work |
+| Persistence | Repository + Unit of Work behind interfaces. **Current iteration:** in-memory repositories (`ConcurrentDictionary<Guid, T>`, registered as Singleton), no EF Core, as required by the lab. **Planned:** EF Core + SQLite, as in the project brief, swapped in without changing any slice. |
 | Error handling | `Result<T>` for expected errors; exceptions only for unexpected failures |
 | Time | `TimeProvider` for all clock-dependent logic |
 | Machine learning | ML.NET (`Microsoft.ML`, `Microsoft.ML.FastTree`) |
