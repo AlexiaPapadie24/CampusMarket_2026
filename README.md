@@ -2,6 +2,11 @@
 
 **A second-hand marketplace for students**: textbooks, problem sets, laptops and lab equipment, with an AI module that suggests a fair asking price.
 
+> **Quick start**
+> 1. **Run the API:** `dotnet run --project src/CampusMarket.Api` (listens on `http://localhost:5080`, in-memory storage).
+> 2. **Import the Postman collections:** in Postman choose **Import** and select both files from the `postman/` folder.
+> 3. **Run the requests** top to bottom in each folder, or use **Run collection** (details in [14. Running the Project](#14-running-the-project)).
+
 ---
 
 ## Table of Contents
