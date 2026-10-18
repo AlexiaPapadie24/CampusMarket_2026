@@ -341,8 +341,7 @@ public class ListingTests
     [Fact]
     public void Version_IncrementsOnEveryStateChange()
     {
-        var seller = Guid.NewGuid();
-        var listing = TestData.Draft(seller);
+        var listing = TestData.Draft(Guid.NewGuid());
         Assert.Equal(1, listing.Version);
 
         listing.Publish();

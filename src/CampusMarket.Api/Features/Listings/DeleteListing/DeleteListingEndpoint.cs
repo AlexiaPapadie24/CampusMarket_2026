@@ -4,9 +4,10 @@ namespace CampusMarket.Api.Features.Listings.DeleteListing;
 
 public static class DeleteListingEndpoint
 {
-    public static IEndpointRouteBuilder MapDeleteListingEndpoint(this IEndpointRouteBuilder app)
+    // DELETE /api/listings/{id}
+    public static RouteGroupBuilder MapDeleteListingEndpoint(this RouteGroupBuilder group)
     {
-        app.MapDelete("/api/listings/{id:guid}", async (
+        group.MapDelete("{id:guid}", async (
             Guid id,
             DeleteListingHandler handler,
             CancellationToken cancellationToken) =>
@@ -19,6 +20,6 @@ public static class DeleteListingEndpoint
                 : result.Error!.ToHttpResult();
         });
 
-        return app;
+        return group;
     }
 }

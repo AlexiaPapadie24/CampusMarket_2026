@@ -1,5 +1,7 @@
 using CampusMarket.Api.Common;
 using CampusMarket.Api.Domain;
+using CampusMarket.Api.Domain.Listings;
+using CampusMarket.Api.Domain.Members;
 using CampusMarket.Api.Domain.ValueObjects;
 using CampusMarket.Api.Infrastructure;
 

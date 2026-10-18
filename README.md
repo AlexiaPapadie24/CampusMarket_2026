@@ -2,6 +2,11 @@
 
 **A second-hand marketplace for students**: textbooks, problem sets, laptops and lab equipment, with an AI module that suggests a fair asking price.
 
+> **Quick start**
+> 1. **Run the API:** `dotnet run --project src/CampusMarket.Api` (listens on `http://localhost:5080`, in-memory storage).
+> 2. **Import the Postman collections:** in Postman choose **Import** and select both files from the `postman/` folder.
+> 3. **Run the requests** top to bottom in each folder, or use **Run collection** (details in [14. Running the Project](#14-running-the-project)).
+
 ---
 
 ## Table of Contents
@@ -74,7 +79,7 @@ The suggestion is advisory only. The seller always sets the final price.
 | Runtime / API | .NET 10, Minimal APIs |
 | Code organization | Vertical slices |
 | Application layer | CQRS with hand-written command and query handlers |
-| Persistence | EF Core + SQLite, Repository + Unit of Work |
+| Persistence | Repository + Unit of Work behind interfaces. **Current iteration:** in-memory repositories (`ConcurrentDictionary<Guid, T>`, registered as Singleton), no EF Core, as required by the lab. **Planned:** EF Core + SQLite, as in the project brief, swapped in without changing any slice. |
 | Error handling | `Result<T>` for expected errors; exceptions only for unexpected failures |
 | Time | `TimeProvider` for all clock-dependent logic |
 | Machine learning | ML.NET (`Microsoft.ML`, `Microsoft.ML.FastTree`) |
@@ -109,7 +114,7 @@ classDiagram
     class Member {
         +Guid Id
         +string Name
-        +string Email
+        +Email Email
     }
     class Listing {
         +Guid Id
@@ -117,14 +122,14 @@ classDiagram
         +string Title
         +Category Category
         +Condition Condition
-        +decimal AskingPrice
-        +decimal OriginalPrice
+        +Money AskingPrice
+        +Money OriginalPrice
         +int AgeInMonths
         +ListingStatus Status
-        +decimal SoldPrice
+        +Money SoldPrice
         +int Version
         +Publish() Result
-        +Reserve(buyerId) Result
+        +Reserve(buyerId, now) Result
         +ReleaseReservation() Result
         +MarkSold(price) Result
     }
@@ -206,6 +211,47 @@ stateDiagram-v2
     Expired --> [*]
     Completed --> [*]
 ```
+
+### 4.7 Domain implementation
+
+The domain layer lives in `src/CampusMarket.Api/Domain/` and holds the business rules, independent of HTTP, persistence and AI.
+
+**Value objects** (`Domain/ValueObjects/`)
+
+| Type | Rules |
+|---|---|
+| `Email` | trimmed and lowercased (so uniqueness is case-insensitive); required, max 254 characters, valid `x@y.z` format |
+| `Money` | not negative, max 1,000,000, rounded to 2 decimals (`decimal`, never `double`) |
+
+Both are `record`s with a private constructor and a static `Create()` that returns `Result<T>`, so an invalid instance cannot exist.
+
+**Entities**
+
+All entities have a `Guid Id`, private setters and a private parameterless constructor (for EF Core). State changes only through domain methods.
+
+- **Member**: `Create` / `Update` validate the name (required, max 100) and the email.
+- **Listing** (main aggregate): owns a protected `_reservations` list exposed as `IReadOnlyList<Reservation>`. It validates on `CreateDraft` / `Update` (title 3-100 chars, valid category and condition, asking price > 0, age 0-600 months) and exposes the lifecycle methods `Publish`, `Reserve`, `ReleaseReservation` and `MarkSold`. `Version` is incremented on every state change (optimistic concurrency token, R8).
+- **Reservation**: holds a listing for 48 hours. `Create` is `internal`, so reservations are only created through `Listing.Reserve(buyerId, now)`. `IsActive(now)` implements R6; `Cancel`, `Complete` and `Expire` are only allowed from `Active`.
+
+**Where each rule is enforced**
+
+| Rule | Enforced in | Response |
+|---|---|---|
+| R1 only a Draft can be published | `Listing.Publish()` | 400 `Listing.NotDraft` |
+| R2 only an Active listing can be reserved | `Listing.Reserve()` | 409 `Listing.NotAvailable` |
+| R3 no reserving your own listing | `Listing.Reserve()` | 400 `Reservation.OwnListing` |
+| R4 a sold listing cannot be reserved | `Listing.Reserve()` | 409 `Listing.Sold` |
+| R5 max 3 active reservations per buyer | `ReserveListing` handler | 400 `Reservation.LimitReached` |
+| R6 reservation expires after 48h | `Reservation.IsActive(now)` | n/a |
+| Edit/delete only Draft or Active | `Listing.EnsureEditable()` | 409 `Listing.NotEditable` |
+
+Expected failures are returned as `Result` / `Error` and never thrown. Time is passed in as a parameter (`now`, coming from `TimeProvider` in handlers), so expiry is fully testable. The domain rules are covered by unit tests in `tests/CampusMarket.UnitTests/Domain/`.
+
+**Notes**
+
+- Member emails are stored lowercase.
+- `Listing.Version` starts at 1.
+- R8 (409 on concurrent reservations) becomes effective once EF Core is in place; EF Core needs value conversions for `Email` and `Money`.
 
 ---
 
@@ -409,8 +455,8 @@ sequenceDiagram
     H->>UoW: get listing + buyer active reservations
     UoW->>DB: SELECT
     DB-->>UoW: rows
-    H->>L: Reserve(buyerId)
-    L-->>H: Result.Success (Status = Reserved, Version + 1)
+    H->>L: Reserve(buyerId, now)
+    L-->>H: Result.Success(reservation) (Status = Reserved, Version + 1)
     H->>UoW: add Reservation, SaveChanges
     UoW->>DB: UPDATE Listing WHERE Version = old, INSERT Reservation
     DB-->>UoW: 1 row affected
@@ -493,8 +539,8 @@ CampusMarket/
 ├── src/
 │   ├── CampusMarket.Api/
 │   │   ├── Common/              Result<T>, Error, Result → HTTP mapping
-│   │   ├── Domain/              Member, Listing, Reservation, enums
-│   │   ├── Infrastructure/      AppDbContext, repositories, UnitOfWork, migrations
+│   │   ├── Domain/              Member, Listing, Reservation, enums, ValueObjects (Email, Money), repository interfaces
+│   │   ├── Infrastructure/      in-memory repositories, UnitOfWork (EF Core + SQLite later)
 │   │   ├── Features/
 │   │   │   ├── Members/         CreateMember
 │   │   │   ├── Listings/        CreateListing, PublishListing, GetListings, GetListingById

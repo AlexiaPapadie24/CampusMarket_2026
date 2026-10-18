@@ -13,11 +13,11 @@ public static class GetListingByIdEndpoint
     }
 
     private static async Task<Results<Ok<GetListingByIdResponse>, NotFound<ErrorPayload>>> HandleAsync(
-        Guid id,
+        [AsParameters] GetListingByIdRequest request,
         GetListingByIdHandler handler,
         CancellationToken cancellationToken)
     {
-        var query = new GetListingByIdQuery(id);
+        var query = new GetListingByIdQuery(request.Id);
         var result = await handler.HandleAsync(query, cancellationToken);
 
         if (!result.IsSuccess)
