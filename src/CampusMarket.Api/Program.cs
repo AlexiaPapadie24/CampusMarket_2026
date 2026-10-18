@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using CampusMarket.Api.Features.Listings;
 using CampusMarket.Api.Features.Listings.CreateListing;
 using CampusMarket.Api.Features.Listings.DeleteListing;
 using CampusMarket.Api.Features.Listings.GetListingById;
@@ -46,10 +47,8 @@ var app = builder.Build();
 
 // Feature endpoints (one vertical slice each, endpoints hold no logic).
 app.MapMembersEndpoints();
-app.MapCreateListingEndpoint();
+app.MapListingsEndpoints();      // group /api/listings: CreateListing, GetListings, GetListingById
 app.MapPublishListingEndpoint();
-app.MapGetListingsEndpoint();
-app.MapGetListingByIdEndpoint();
 app.MapUpdateListingEndpoint();
 app.MapDeleteListingEndpoint();
 app.MapReserveListingEndpoint();
