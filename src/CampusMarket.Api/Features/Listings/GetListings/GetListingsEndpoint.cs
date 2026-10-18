@@ -1,26 +1,34 @@
-using CampusMarket.Api.Domain;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace CampusMarket.Api.Features.Listings.GetListings;
 
 public static class GetListingsEndpoint
 {
-    public static IEndpointRouteBuilder MapGetListingsEndpoint(this IEndpointRouteBuilder app)
+    private const int DefaultPage = 1;
+    private const int DefaultPageSize = 20;
+
+    // GET /api/listings?category=&minPrice=&maxPrice=&page=&pageSize=
+    public static RouteGroupBuilder MapGetListingsEndpoint(this RouteGroupBuilder group)
     {
-        app.MapGet("/api/listings", async (
-            GetListingsHandler handler,
-            CancellationToken cancellationToken,
-            Category? category = null,
-            decimal? minPrice = null,
-            decimal? maxPrice = null,
-            int page = 1,
-            int pageSize = 20) =>
-        {
-            var query = new GetListingsQuery(category, minPrice, maxPrice, page, pageSize);
-            var result = await handler.HandleAsync(query, cancellationToken);
+        group.MapGet("", HandleAsync);
+        return group;
+    }
 
-            return Results.Ok(result);
-        });
+    private static async Task<Ok<GetListingsResponse>> HandleAsync(
+        [AsParameters] GetListingsRequest request,
+        GetListingsHandler handler,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetListingsQuery(
+            request.Category,
+            request.MinPrice,
+            request.MaxPrice,
+            request.Page ?? DefaultPage,
+            request.PageSize ?? DefaultPageSize);
 
-        return app;
+        var result = await handler.HandleAsync(query, cancellationToken);
+
+        // An empty page is still a valid answer, so this slice always returns 200.
+        return TypedResults.Ok(GetListingsResponse.FromResult(result));
     }
 }

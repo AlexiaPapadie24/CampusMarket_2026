@@ -19,6 +19,7 @@
 11. [Project Plan](#11-project-plan)
 12. [Development Workflow](#12-development-workflow)
 13. [Open Decisions](#13-open-decisions)
+14. [Running the Project](#14-running-the-project)
 
 ---
 
@@ -459,7 +460,7 @@ flowchart LR
     H --> T["TimeProvider"]
 ```
 
-Each slice owns its request, handler, validator and endpoint. Slices do not call each other; shared logic lives in the domain.
+Each slice owns its request, response, handler, validator and endpoint. Slices do not call each other; shared logic lives in the domain. Endpoints of one resource are registered through an endpoint group (`MapGroup`), for example `ListingsEndpoints` maps every route under `/api/listings`, and they return `TypedResults`.
 
 ### 7.2 AI module architecture
 
@@ -508,7 +509,8 @@ CampusMarket/
 │   ├── CampusMarket.UnitTests/
 │   └── CampusMarket.IntegrationTests/
 ├── postman/
-│   └── CampusMarket.postman_collection.json
+│   ├── CampusMarket.postman_collection.json
+│   └── CampusMarket.Listings.postman_collection.json
 └── README.md
 ```
 
@@ -725,8 +727,12 @@ gantt
 | ML.NET on `net10.0` | To be verified in W3 |
 | Identification of the acting member | `memberId` in the request; no authentication in scope |
 
-## Running the API and the Postman collection
+---
 
-1. Run the API with `dotnet run --project src/CampusMarket.Api`.
-2. It listens on `http://localhost:5080` (see `src/CampusMarket.Api/Properties/launchSettings.json`).
-3. Import the Postman collection via Import → select `postman/CampusMarket.postman_collection.json`.
+## 14. Running the Project
+
+**Prerequisites:** .NET 10 SDK and Postman.
+
+1. **Run the API.** From the repository root, run `dotnet run --project src/CampusMarket.Api`. The API listens on `http://localhost:5080` and uses in-memory storage, so data resets on every restart.
+2. **Import the Postman collections.** In Postman, choose **Import** and select all the collection files from the `postman/` folder (for example `CampusMarket.postman_collection.json` and `CampusMarket.Listings.postman_collection.json`). Each collection already sets `baseUrl` to `http://localhost:5080`.
+3. **Run the requests.** With the API running, open a collection folder and send its requests from top to bottom, because the `Setup` requests create the data the later ones use. To run everything at once, right-click a collection, choose **Run collection** and press **Run**; every request has tests that report pass or fail.
