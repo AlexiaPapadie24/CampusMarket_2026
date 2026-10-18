@@ -1,5 +1,6 @@
 using CampusMarket.Api.Common;
 using CampusMarket.Api.Domain;
+using CampusMarket.Api.Domain.Members;
 using CampusMarket.Api.Infrastructure;
 
 namespace CampusMarket.Api.Features.Members.CreateMember;

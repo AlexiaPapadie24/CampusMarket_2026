@@ -1,4 +1,5 @@
 using CampusMarket.Api.Domain;
+using CampusMarket.Api.Domain.Members;
 using CampusMarket.Api.Infrastructure;
 
 namespace CampusMarket.Api.Features.Members.GetMembers;
