@@ -6,7 +6,7 @@ public static class CreateMemberEndpoint
 {
     public static IEndpointRouteBuilder MapCreateMemberEndpoint(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/api/members", async (
+        app.MapPost("", async (
             CreateMemberRequest request,
             CreateMemberHandler handler,
             CancellationToken cancellationToken) =>

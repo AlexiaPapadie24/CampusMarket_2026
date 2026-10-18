@@ -6,7 +6,7 @@ public static class DeleteMemberEndpoint
 {
     public static IEndpointRouteBuilder MapDeleteMemberEndpoint(this IEndpointRouteBuilder app)
     {
-        app.MapDelete("/api/members/{id:guid}", async (
+        app.MapDelete("/{id:guid}", async (
             Guid id,
             DeleteMemberHandler handler,
             CancellationToken cancellationToken) =>
