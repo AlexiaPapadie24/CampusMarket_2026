@@ -109,7 +109,7 @@ classDiagram
     class Member {
         +Guid Id
         +string Name
-        +string Email
+        +Email Email
     }
     class Listing {
         +Guid Id
@@ -117,14 +117,14 @@ classDiagram
         +string Title
         +Category Category
         +Condition Condition
-        +decimal AskingPrice
-        +decimal OriginalPrice
+        +Money AskingPrice
+        +Money OriginalPrice
         +int AgeInMonths
         +ListingStatus Status
-        +decimal SoldPrice
+        +Money SoldPrice
         +int Version
         +Publish() Result
-        +Reserve(buyerId) Result
+        +Reserve(buyerId, now) Result
         +ReleaseReservation() Result
         +MarkSold(price) Result
     }
@@ -207,8 +207,6 @@ stateDiagram-v2
     Completed --> [*]
 ```
 
----
-
 ### 4.7 Domain implementation
 
 The domain layer lives in `src/CampusMarket.Api/Domain/` and holds the business rules, independent of HTTP, persistence and AI.
@@ -250,6 +248,7 @@ Expected failures are returned as `Result` / `Error` and never thrown. Time is p
 - `Listing.Version` starts at 1.
 - R8 (409 on concurrent reservations) becomes effective once EF Core is in place; EF Core needs value conversions for `Email` and `Money`.
 
+---
 
 ## 5. Business Rules
 
@@ -451,8 +450,8 @@ sequenceDiagram
     H->>UoW: get listing + buyer active reservations
     UoW->>DB: SELECT
     DB-->>UoW: rows
-    H->>L: Reserve(buyerId)
-    L-->>H: Result.Success (Status = Reserved, Version + 1)
+    H->>L: Reserve(buyerId, now)
+    L-->>H: Result.Success(reservation) (Status = Reserved, Version + 1)
     H->>UoW: add Reservation, SaveChanges
     UoW->>DB: UPDATE Listing WHERE Version = old, INSERT Reservation
     DB-->>UoW: 1 row affected
@@ -535,7 +534,7 @@ CampusMarket/
 ├── src/
 │   ├── CampusMarket.Api/
 │   │   ├── Common/              Result<T>, Error, Result → HTTP mapping
-│   │   ├── Domain/              Member, Listing, Reservation, enums
+│   │   ├── Domain/              Member, Listing, Reservation, enums, ValueObjects (Email, Money)
 │   │   ├── Infrastructure/      AppDbContext, repositories, UnitOfWork, migrations
 │   │   ├── Features/
 │   │   │   ├── Members/         CreateMember
