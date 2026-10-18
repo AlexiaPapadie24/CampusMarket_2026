@@ -6,7 +6,7 @@ public static class UpdateMemberEndpoint
 {
     public static IEndpointRouteBuilder MapUpdateMemberEndpoint(this IEndpointRouteBuilder app)
     {
-        app.MapPut("/api/members/{id:guid}", async (
+        app.MapPut("/{id:guid}", async (
             Guid id,
             UpdateMemberRequest request,
             UpdateMemberHandler handler,
