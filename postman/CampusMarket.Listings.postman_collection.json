@@ -1,0 +1,676 @@
+{
+  "info": {
+    "_postman_id": "7d2f4a10-3b6e-4c8a-9f1d-5e2b8c7a6d31",
+    "name": "CampusMarket - Listings",
+    "description": "CreateListing, GetListingById and GetListings slices. Run each folder top to bottom (or the whole collection with the Collection Runner).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Create Listing",
+      "item": [
+        {
+          "name": "Setup - Create Seller",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/members",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Seller\",\n  \"email\": \"seller-{{$guid}}@campus.edu\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"sellerId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Listing - Happy Path (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/listings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sellerId\": \"{{sellerId}}\",\n  \"title\": \"Laptop Dell Latitude\",\n  \"category\": \"Laptops\",\n  \"condition\": \"Good\",\n  \"originalPrice\": 3500,\n  \"askingPrice\": 1800,\n  \"ageInMonths\": 24\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"Location header points to the new listing\", function () { pm.expect(pm.response.headers.get(\"Location\")).to.eql(\"/api/listings/\" + pm.response.json().id); });",
+                  "pm.test(\"New listing is a Draft\", function () { pm.expect(pm.response.json().status).to.eql(\"Draft\"); });",
+                  "pm.test(\"Version starts at 1\", function () { pm.expect(pm.response.json().version).to.eql(1); });",
+                  "pm.test(\"Prices are plain numbers\", function () { pm.expect(pm.response.json().askingPrice).to.eql(1800); });",
+                  "pm.collectionVariables.set(\"listingId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Listing - Invalid Body (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/listings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sellerId\": \"{{sellerId}}\",\n  \"title\": \"\",\n  \"category\": \"Laptops\",\n  \"condition\": \"Good\",\n  \"originalPrice\": 0,\n  \"askingPrice\": 100,\n  \"ageInMonths\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Error code is Validation.Invalid\", function () { pm.expect(pm.response.json().code).to.eql(\"Validation.Invalid\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Listing - Unknown Seller (404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/listings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sellerId\": \"{{$guid}}\",\n  \"title\": \"Scientific calculator\",\n  \"category\": \"Other\",\n  \"condition\": \"Good\",\n  \"originalPrice\": 100,\n  \"askingPrice\": 50,\n  \"ageInMonths\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"Error code is Member.NotFound\", function () { pm.expect(pm.response.json().code).to.eql(\"Member.NotFound\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Listing - Zero Asking Price (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/listings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sellerId\": \"{{sellerId}}\",\n  \"title\": \"Free notes\",\n  \"category\": \"ProblemSets\",\n  \"condition\": \"Good\",\n  \"originalPrice\": 20,\n  \"askingPrice\": 0,\n  \"ageInMonths\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Error code is Listing.AskingPriceInvalid\", function () { pm.expect(pm.response.json().code).to.eql(\"Listing.AskingPriceInvalid\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Listing - Title Is Trimmed (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/listings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sellerId\": \"{{sellerId}}\",\n  \"title\": \"   Lab coat   \",\n  \"category\": \"LabEquipment\",\n  \"condition\": \"Good\",\n  \"originalPrice\": 90,\n  \"askingPrice\": 40,\n  \"ageInMonths\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"Spaces around the title are removed\", function () { pm.expect(pm.response.json().title).to.eql(\"Lab coat\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Get Listing By Id",
+      "item": [
+        {
+          "name": "Setup - Create Seller",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/members",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Seller\",\n  \"email\": \"seller-{{$guid}}@campus.edu\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"sellerId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - Create Listing (Draft)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/listings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sellerId\": \"{{sellerId}}\",\n  \"title\": \"Postman book\",\n  \"category\": \"Textbooks\",\n  \"condition\": \"Worn\",\n  \"originalPrice\": 80,\n  \"askingPrice\": 30,\n  \"ageInMonths\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"listingId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Listing By Id - Happy Path (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings/{{listingId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Returns the requested listing\", function () { pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get(\"listingId\")); });",
+                  "pm.test(\"Draft is visible by id\", function () { pm.expect(pm.response.json().status).to.eql(\"Draft\"); });",
+                  "pm.test(\"Not sold yet\", function () { pm.expect(pm.response.json().soldPrice).to.eql(null); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Listing By Id - Unknown Id (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings/{{$guid}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"Error code is Listing.NotFound\", function () { pm.expect(pm.response.json().code).to.eql(\"Listing.NotFound\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Listing By Id - Malformed Guid (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings/not-a-guid"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Get Listings",
+      "item": [
+        {
+          "name": "Setup - Create Seller",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/members",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Seller\",\n  \"email\": \"seller-{{$guid}}@campus.edu\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"sellerId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - Create Textbook",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/listings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sellerId\": \"{{sellerId}}\",\n  \"title\": \"Postman textbook\",\n  \"category\": \"Textbooks\",\n  \"condition\": \"Good\",\n  \"originalPrice\": 80,\n  \"askingPrice\": 30,\n  \"ageInMonths\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"textbookId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - Publish Textbook",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/listings/{{textbookId}}/publish",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sellerId\": \"{{sellerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - Create Laptop",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/listings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sellerId\": \"{{sellerId}}\",\n  \"title\": \"Postman laptop\",\n  \"category\": \"Laptops\",\n  \"condition\": \"Good\",\n  \"originalPrice\": 3500,\n  \"askingPrice\": 1800,\n  \"ageInMonths\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"laptopId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - Publish Laptop",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/listings/{{laptopId}}/publish",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sellerId\": \"{{sellerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - Create Draft (not published)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/listings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sellerId\": \"{{sellerId}}\",\n  \"title\": \"Postman draft\",\n  \"category\": \"Textbooks\",\n  \"condition\": \"Good\",\n  \"originalPrice\": 80,\n  \"askingPrice\": 25,\n  \"ageInMonths\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"draftId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Listings - Happy Path (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings?pageSize=1000"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "const ids = body.items.map(i => i.id);",
+                  "pm.test(\"Only Active listings are returned\", function () { body.items.forEach(i => pm.expect(i.status).to.eql(\"Active\")); });",
+                  "pm.test(\"Published listings are included\", function () { pm.expect(ids).to.include(pm.collectionVariables.get(\"textbookId\")); pm.expect(ids).to.include(pm.collectionVariables.get(\"laptopId\")); });",
+                  "pm.test(\"Draft is not included\", function () { pm.expect(ids).to.not.include(pm.collectionVariables.get(\"draftId\")); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Listings - Category and Price Filter (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings?category=Textbooks&minPrice=10&maxPrice=50&pageSize=1000"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "const items = pm.response.json().items;",
+                  "pm.test(\"Every item matches the filters\", function () { items.forEach(i => { pm.expect(i.category).to.eql(\"Textbooks\"); pm.expect(i.askingPrice).to.be.within(10, 50); }); });",
+                  "pm.test(\"Textbook is found, laptop is filtered out\", function () { const ids = items.map(i => i.id); pm.expect(ids).to.include(pm.collectionVariables.get(\"textbookId\")); pm.expect(ids).to.not.include(pm.collectionVariables.get(\"laptopId\")); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Listings - Page Size 1 (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings?page=1&pageSize=1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"At most one item on the page\", function () { pm.expect(pm.response.json().items.length).to.be.at.most(1); });",
+                  "pm.test(\"Paging info is echoed back\", function () { pm.expect(pm.response.json().page).to.eql(1); pm.expect(pm.response.json().pageSize).to.eql(1); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Listings - Page Beyond The End (200, empty)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings?page=9999"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Items list is empty\", function () { pm.expect(pm.response.json().items).to.eql([]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Listings - Unknown Category (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings?category=Cars"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5080"
+    }
+  ]
+}

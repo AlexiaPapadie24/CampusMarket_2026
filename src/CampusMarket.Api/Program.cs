@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using CampusMarket.Api.Features.Listings;
 using CampusMarket.Api.Features.Listings.CreateListing;
 using CampusMarket.Api.Features.Listings.DeleteListing;
 using CampusMarket.Api.Features.Listings.GetListingById;
@@ -7,6 +8,9 @@ using CampusMarket.Api.Features.Listings.PublishListing;
 using CampusMarket.Api.Features.Listings.UpdateListing;
 using CampusMarket.Api.Features.Members.CreateMember;
 using CampusMarket.Api.Features.Members.DeleteMember;
+using CampusMarket.Api.Features.Members;
+using CampusMarket.Api.Features.Members.GetMemberById;
+using CampusMarket.Api.Features.Members.GetMembers;
 using CampusMarket.Api.Features.Members.UpdateMember;
 using CampusMarket.Api.Features.Reservations.ReserveListing;
 using CampusMarket.Api.Infrastructure;
@@ -29,6 +33,8 @@ builder.AddPersistence();
 builder.Services.AddSingleton<CreateMemberHandler>();
 builder.Services.AddSingleton<UpdateMemberHandler>();
 builder.Services.AddSingleton<DeleteMemberHandler>();
+builder.Services.AddSingleton<GetMemberByIdHandler>();
+builder.Services.AddSingleton<GetMembersHandler>();
 builder.Services.AddSingleton<CreateListingHandler>();
 builder.Services.AddSingleton<PublishListingHandler>();
 builder.Services.AddSingleton<GetListingsHandler>();
@@ -40,13 +46,9 @@ builder.Services.AddSingleton<ReserveListingHandler>();
 var app = builder.Build();
 
 // Feature endpoints (one vertical slice each, endpoints hold no logic).
-app.MapCreateMemberEndpoint();
-app.MapUpdateMemberEndpoint();
-app.MapDeleteMemberEndpoint();
-app.MapCreateListingEndpoint();
+app.MapMembersEndpoints();
+app.MapListingsEndpoints();      // group /api/listings: CreateListing, GetListings, GetListingById
 app.MapPublishListingEndpoint();
-app.MapGetListingsEndpoint();
-app.MapGetListingByIdEndpoint();
 app.MapUpdateListingEndpoint();
 app.MapDeleteListingEndpoint();
 app.MapReserveListingEndpoint();
