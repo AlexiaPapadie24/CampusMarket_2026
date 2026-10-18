@@ -4,9 +4,10 @@ namespace CampusMarket.Api.Features.Members.UpdateMember;
 
 public static class UpdateMemberEndpoint
 {
-    public static IEndpointRouteBuilder MapUpdateMemberEndpoint(this IEndpointRouteBuilder app)
+    // PUT /api/members/{id}
+    public static RouteGroupBuilder MapUpdateMemberEndpoint(this RouteGroupBuilder group)
     {
-        app.MapPut("/{id:guid}", async (
+        group.MapPut("{id:guid}", async (
             Guid id,
             UpdateMemberRequest request,
             UpdateMemberHandler handler,
@@ -18,6 +19,6 @@ public static class UpdateMemberEndpoint
             return result.ToHttpResult();
         });
 
-        return app;
+        return group;
     }
 }

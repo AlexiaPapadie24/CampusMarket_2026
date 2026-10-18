@@ -46,11 +46,9 @@ builder.Services.AddSingleton<ReserveListingHandler>();
 var app = builder.Build();
 
 // Feature endpoints (one vertical slice each, endpoints hold no logic).
-app.MapMembersEndpoints();
-app.MapListingsEndpoints();      // group /api/listings: CreateListing, GetListings, GetListingById
+app.MapMembersEndpoints();       // group /api/members: CreateMember, GetMemberById, GetMembers, UpdateMember, DeleteMember
+app.MapListingsEndpoints();      // group /api/listings: CreateListing, GetListings, GetListingById, UpdateListing, DeleteListing
 app.MapPublishListingEndpoint();
-app.MapUpdateListingEndpoint();
-app.MapDeleteListingEndpoint();
 app.MapReserveListingEndpoint();
 
 app.Run();

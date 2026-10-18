@@ -539,8 +539,8 @@ CampusMarket/
 ├── src/
 │   ├── CampusMarket.Api/
 │   │   ├── Common/              Result<T>, Error, Result → HTTP mapping
-│   │   ├── Domain/              Member, Listing, Reservation, enums, ValueObjects (Email, Money)
-│   │   ├── Infrastructure/      AppDbContext, repositories, UnitOfWork, migrations
+│   │   ├── Domain/              Member, Listing, Reservation, enums, ValueObjects (Email, Money), repository interfaces
+│   │   ├── Infrastructure/      in-memory repositories, UnitOfWork (EF Core + SQLite later)
 │   │   ├── Features/
 │   │   │   ├── Members/         CreateMember
 │   │   │   ├── Listings/        CreateListing, PublishListing, GetListings, GetListingById

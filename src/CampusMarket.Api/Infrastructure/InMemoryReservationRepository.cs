@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using CampusMarket.Api.Common;
 using CampusMarket.Api.Domain;
+using CampusMarket.Api.Domain.Reservations;
 
 namespace CampusMarket.Api.Infrastructure;
 

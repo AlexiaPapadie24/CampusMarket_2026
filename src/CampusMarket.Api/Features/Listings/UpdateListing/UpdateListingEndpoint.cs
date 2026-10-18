@@ -4,9 +4,10 @@ namespace CampusMarket.Api.Features.Listings.UpdateListing;
 
 public static class UpdateListingEndpoint
 {
-    public static IEndpointRouteBuilder MapUpdateListingEndpoint(this IEndpointRouteBuilder app)
+    // PUT /api/listings/{id}
+    public static RouteGroupBuilder MapUpdateListingEndpoint(this RouteGroupBuilder group)
     {
-        app.MapPut("/api/listings/{id:guid}", async (
+        group.MapPut("{id:guid}", async (
             Guid id,
             UpdateListingRequest request,
             UpdateListingHandler handler,
@@ -26,6 +27,6 @@ public static class UpdateListingEndpoint
             return result.ToHttpResult();
         });
 
-        return app;
+        return group;
     }
 }

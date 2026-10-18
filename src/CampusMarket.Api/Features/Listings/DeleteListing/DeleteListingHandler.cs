@@ -1,4 +1,5 @@
 using CampusMarket.Api.Common;
+using CampusMarket.Api.Domain.Listings;
 using CampusMarket.Api.Infrastructure;
 
 namespace CampusMarket.Api.Features.Listings.DeleteListing;

@@ -1,3 +1,7 @@
+using CampusMarket.Api.Domain.Listings;
+using CampusMarket.Api.Domain.Members;
+using CampusMarket.Api.Domain.Reservations;
+
 namespace CampusMarket.Api.Infrastructure;
 
 /// <summary>Known values of the <c>Persistence:Provider</c> configuration key.</summary>

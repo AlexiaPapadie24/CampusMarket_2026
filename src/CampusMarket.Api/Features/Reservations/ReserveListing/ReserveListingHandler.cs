@@ -1,5 +1,8 @@
 using CampusMarket.Api.Common;
 using CampusMarket.Api.Domain;
+using CampusMarket.Api.Domain.Listings;
+using CampusMarket.Api.Domain.Members;
+using CampusMarket.Api.Domain.Reservations;
 using CampusMarket.Api.Infrastructure;
 
 namespace CampusMarket.Api.Features.Reservations.ReserveListing;

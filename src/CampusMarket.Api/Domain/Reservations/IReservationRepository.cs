@@ -1,7 +1,6 @@
 using CampusMarket.Api.Common;
-using CampusMarket.Api.Domain;
 
-namespace CampusMarket.Api.Infrastructure;
+namespace CampusMarket.Api.Domain.Reservations;
 
 /// <summary>
 /// Persistence abstraction for the Reservation aggregate.
