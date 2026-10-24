@@ -1,4 +1,5 @@
 using CampusMarket.Api.Common;
+using CampusMarket.Api.Common.Cqrs;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace CampusMarket.Api.Features.Listings.CreateListing;
@@ -15,7 +16,7 @@ public static class CreateListingEndpoint
     private static async Task<Results<Created<CreateListingResponse>, BadRequest<ErrorPayload>, NotFound<ErrorPayload>, Conflict<ErrorPayload>>>
         HandleAsync(
             CreateListingRequest request,
-            CreateListingHandler handler,
+            ICommandHandler<CreateListingCommand, CreateListingResponse> handler,
             CancellationToken cancellationToken)
     {
         var command = new CreateListingCommand(
@@ -30,10 +31,7 @@ public static class CreateListingEndpoint
         var result = await handler.HandleAsync(command, cancellationToken);
 
         if (result.IsSuccess)
-        {
-            var response = CreateListingResponse.FromDomain(result.Value);
-            return TypedResults.Created($"/api/listings/{response.Id}", response);
-        }
+            return TypedResults.Created($"/api/listings/{result.Value.Id}", result.Value);
 
         var error = result.Error!;
         var payload = new ErrorPayload(error.Code, error.Message);
@@ -41,7 +39,7 @@ public static class CreateListingEndpoint
         return error.Type switch
         {
             ErrorType.NotFound => TypedResults.NotFound(payload),   // seller does not exist
-            ErrorType.Conflict => TypedResults.Conflict(payload),
+            ErrorType.Conflict => TypedResults.Conflict(payload),   // duplicate id
             _ => TypedResults.BadRequest(payload)                   // invalid data
         };
     }

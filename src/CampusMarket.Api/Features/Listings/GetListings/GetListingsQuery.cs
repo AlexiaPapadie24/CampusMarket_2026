@@ -8,10 +8,3 @@ public sealed record GetListingsQuery(
     decimal? MaxPrice,
     int Page,
     int PageSize);
-
-/// <summary>Paged result envelope returned by GET /api/listings.</summary>
-public sealed record PagedListingsResult(
-    IReadOnlyList<Listing> Items,
-    int Page,
-    int PageSize,
-    int TotalCount);

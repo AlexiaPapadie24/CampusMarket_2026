@@ -1,4 +1,5 @@
 using CampusMarket.Api.Common;
+using CampusMarket.Api.Common.Cqrs;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace CampusMarket.Api.Features.Listings.GetListingById;
@@ -14,15 +15,15 @@ public static class GetListingByIdEndpoint
 
     private static async Task<Results<Ok<GetListingByIdResponse>, NotFound<ErrorPayload>>> HandleAsync(
         [AsParameters] GetListingByIdRequest request,
-        GetListingByIdHandler handler,
+        IQueryHandler<GetListingByIdQuery, GetListingByIdResponse> handler,
         CancellationToken cancellationToken)
     {
-        var query = new GetListingByIdQuery(request.Id);
-        var result = await handler.HandleAsync(query, cancellationToken);
+        var result = await handler.HandleAsync(new GetListingByIdQuery(request.Id), cancellationToken);
 
-        if (!result.IsSuccess)
-            return TypedResults.NotFound(new ErrorPayload(result.Error!.Code, result.Error.Message));
+        if (result.IsSuccess)
+            return TypedResults.Ok(result.Value);
 
-        return TypedResults.Ok(GetListingByIdResponse.FromDomain(result.Value));
+        var error = result.Error!;
+        return TypedResults.NotFound(new ErrorPayload(error.Code, error.Message));
     }
 }

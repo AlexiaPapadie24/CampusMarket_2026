@@ -42,8 +42,8 @@ public class CreateListingHandlerTests
         Assert.Equal(ListingStatus.Draft, result.Value.Status);
         Assert.Equal(1, result.Value.Version);
         Assert.Equal(sellerId, result.Value.SellerId);
-        Assert.Equal(1800m, result.Value.AskingPrice.Amount);
-        Assert.Equal(3500m, result.Value.OriginalPrice.Amount);
+        Assert.Equal(1800m, result.Value.AskingPrice);
+        Assert.Equal(3500m, result.Value.OriginalPrice);
 
         var stored = await _listings.GetByIdAsync(result.Value.Id);
         Assert.True(stored.IsSuccess);

@@ -40,8 +40,8 @@ public class UpdateListingHandlerTests
         Assert.Equal("Updated title", result.Value.Title);
         Assert.Equal(Category.Laptops, result.Value.Category);
         Assert.Equal(Condition.Worn, result.Value.Condition);
-        Assert.Equal(150m, result.Value.AskingPrice.Amount);
-        Assert.Equal(300m, result.Value.OriginalPrice.Amount);
+        Assert.Equal(150m, result.Value.AskingPrice);
+        Assert.Equal(300m, result.Value.OriginalPrice);
         Assert.Equal(18, result.Value.AgeInMonths);
         Assert.Equal(initialVersion + 1, result.Value.Version);
 

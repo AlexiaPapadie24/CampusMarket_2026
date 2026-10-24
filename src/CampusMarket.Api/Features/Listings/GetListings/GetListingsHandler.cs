@@ -1,10 +1,11 @@
+using CampusMarket.Api.Common;
+using CampusMarket.Api.Common.Cqrs;
 using CampusMarket.Api.Domain;
 using CampusMarket.Api.Domain.Listings;
-using CampusMarket.Api.Infrastructure;
 
 namespace CampusMarket.Api.Features.Listings.GetListings;
 
-public sealed class GetListingsHandler
+public sealed class GetListingsHandler : IQueryHandler<GetListingsQuery, GetListingsResponse>
 {
     private const int DefaultPage = 1;
     private const int DefaultPageSize = 20;
@@ -13,7 +14,7 @@ public sealed class GetListingsHandler
 
     public GetListingsHandler(IListingRepository listings) => _listings = listings;
 
-    public async Task<PagedListingsResult> HandleAsync(GetListingsQuery query, CancellationToken cancellationToken = default)
+    public async Task<Result<GetListingsResponse>> HandleAsync(GetListingsQuery query, CancellationToken cancellationToken = default)
     {
         var page = query.Page < 1 ? DefaultPage : query.Page;
         var pageSize = query.PageSize < 1 ? DefaultPageSize : query.PageSize;
@@ -32,8 +33,10 @@ public sealed class GetListingsHandler
         var items = filtered
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
+            .Select(ListingSummary.FromDomain)
             .ToList();
 
-        return new PagedListingsResult(items, page, pageSize, filtered.Count);
+        return Result<GetListingsResponse>.Success(
+            new GetListingsResponse(items, page, pageSize, filtered.Count));
     }
 }
