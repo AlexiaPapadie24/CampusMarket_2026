@@ -1,0 +1,152 @@
+{
+  "info": {
+    "_postman_id": "61c0a3fc-f3e1-4bd0-9e6b-1f56d4d149a9",
+    "name": "CampusMarket - EF Core SQLite Demo",
+    "description": "Run the create requests first. Stop and restart the API with Persistence__Provider=EfCore, then run the verification requests to demonstrate SQLite persistence.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Create demo data",
+      "item": [
+        {
+          "name": "Create Member",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/members",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"SQLite Demo Seller\",\n  \"email\": \"sqlite-demo-{{$guid}}@campus.edu\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Member creation returns 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"Created member has the expected name\", function () { pm.expect(pm.response.json().name).to.eql(\"SQLite Demo Seller\"); });",
+                  "pm.collectionVariables.set(\"memberId\", pm.response.json().id);",
+                  "pm.collectionVariables.set(\"memberEmail\", pm.response.json().email.value);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Listing",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/listings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sellerId\": \"{{memberId}}\",\n  \"title\": \"SQLite Persistence Demo Listing\",\n  \"category\": \"Textbooks\",\n  \"condition\": \"Good\",\n  \"originalPrice\": 40.25,\n  \"askingPrice\": 19.95,\n  \"ageInMonths\": 11\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Listing creation returns 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"Created listing belongs to the created member\", function () { pm.expect(pm.response.json().sellerId).to.eql(pm.collectionVariables.get(\"memberId\")); });",
+                  "pm.test(\"New listing starts as Draft\", function () { pm.expect(pm.response.json().status).to.eql(\"Draft\"); });",
+                  "pm.collectionVariables.set(\"listingId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Run after restarting the API",
+      "item": [
+        {
+          "name": "Verify Member persisted",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/members/{{memberId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Member lookup returns 200 after restart\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Persisted member id matches\", function () { pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get(\"memberId\")); });",
+                  "pm.test(\"Persisted member email matches\", function () { pm.expect(pm.response.json().email.value).to.eql(pm.collectionVariables.get(\"memberEmail\")); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Listing persisted",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings/{{listingId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Listing lookup returns 200 after restart\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Persisted listing id matches\", function () { pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get(\"listingId\")); });",
+                  "pm.test(\"Persisted listing price matches\", function () { pm.expect(pm.response.json().askingPrice).to.eql(19.95); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5080"
+    },
+    {
+      "key": "memberId",
+      "value": ""
+    },
+    {
+      "key": "memberEmail",
+      "value": ""
+    },
+    {
+      "key": "listingId",
+      "value": ""
+    }
+  ]
+}

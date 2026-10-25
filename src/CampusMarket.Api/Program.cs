@@ -23,13 +23,13 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 // Persistence is selected from "Persistence:Provider" (defaults to InMemory).
 builder.AddPersistence();
 
-// Slice handlers. They are stateless, so a singleton lifetime is enough.
-builder.Services.AddSingleton<CreateMemberHandler>();
-builder.Services.AddSingleton<UpdateMemberHandler>();
-builder.Services.AddSingleton<DeleteMemberHandler>();
-builder.Services.AddSingleton<GetMemberByIdHandler>();
-builder.Services.AddSingleton<GetMembersHandler>();
-builder.Services.AddSingleton<ReserveListingHandler>();
+// Handlers use scoped repositories and Unit of Work with EF Core persistence.
+builder.Services.AddScoped<CreateMemberHandler>();
+builder.Services.AddScoped<UpdateMemberHandler>();
+builder.Services.AddScoped<DeleteMemberHandler>();
+builder.Services.AddScoped<GetMemberByIdHandler>();
+builder.Services.AddScoped<GetMembersHandler>();
+builder.Services.AddScoped<ReserveListingHandler>();
 
 // Listings: every handler registered against its CQRS interface.
 builder.Services.AddListingsHandlers();

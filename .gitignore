@@ -35,3 +35,8 @@ Thumbs.db
 .env
 .env.*
 appsettings.Development.json
+
+# Local SQLite database used by the API demo
+src/CampusMarket.Api/campusmarket.db
+src/CampusMarket.Api/campusmarket.db-shm
+src/CampusMarket.Api/campusmarket.db-wal

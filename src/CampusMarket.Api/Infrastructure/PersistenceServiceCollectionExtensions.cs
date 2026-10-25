@@ -1,6 +1,8 @@
 using CampusMarket.Api.Domain.Listings;
 using CampusMarket.Api.Domain.Members;
 using CampusMarket.Api.Domain.Reservations;
+using CampusMarket.Api.Infrastructure.Ef;
+using Microsoft.EntityFrameworkCore;
 
 namespace CampusMarket.Api.Infrastructure;
 
@@ -20,6 +22,12 @@ public static class PersistenceServiceCollectionExtensions
 {
     public const string ProviderConfigKey = "Persistence:Provider";
 
+    /// <summary>Name under <c>ConnectionStrings</c> (configuration key <c>ConnectionStrings:CampusMarket</c>).</summary>
+    public const string ConnectionStringName = "CampusMarket";
+
+    /// <summary>Used when <c>ConnectionStrings:CampusMarket</c> is missing or blank.</summary>
+    public const string DefaultConnectionString = "Data Source=campusmarket.db";
+
     public static WebApplicationBuilder AddPersistence(this WebApplicationBuilder builder)
     {
         var provider = builder.Configuration[ProviderConfigKey] ?? PersistenceProviders.InMemory;
@@ -27,17 +35,8 @@ public static class PersistenceServiceCollectionExtensions
         switch (provider)
         {
             case PersistenceProviders.EfCore:
-                // ------------------------------------------------------------------
-                // EF Core + SQLite (Infrastructure teammate).
-                // Register AppDbContext, the EF repositories and the EF UnitOfWork here
-                // and remove the throw below. Example:
-                //     builder.Services.AddDbContext<AppDbContext>(...);
-                //     builder.Services.AddScoped<IListingRepository, EfListingRepository>();
-                //     builder.Services.AddScoped<IUnitOfWork, EfUnitOfWork>();
-                // ------------------------------------------------------------------
-                throw new NotSupportedException(
-                    $"Persistence provider '{PersistenceProviders.EfCore}' is not registered yet. " +
-                    "Wire the EF Core repositories in PersistenceServiceCollectionExtensions.AddPersistence.");
+                builder.Services.AddEfCorePersistence(builder.Configuration);
+                break;
 
             case PersistenceProviders.InMemory:
                 builder.Services.AddInMemoryPersistence();
@@ -50,6 +49,26 @@ public static class PersistenceServiceCollectionExtensions
         }
 
         return builder;
+    }
+
+    public static IServiceCollection AddEfCorePersistence(this IServiceCollection services, IConfiguration configuration)
+    {
+        var connectionString = configuration.GetConnectionString(ConnectionStringName);
+        if (string.IsNullOrWhiteSpace(connectionString))
+            connectionString = DefaultConnectionString;
+
+        services.AddDbContext<AppDbContext>(
+            options => options.UseSqlite(connectionString),
+            ServiceLifetime.Scoped,
+            ServiceLifetime.Scoped);
+
+        services.AddScoped<IListingRepository, EfListingRepository>();
+        services.AddScoped<IMemberRepository, EfMemberRepository>();
+        services.AddScoped<IReservationRepository, EfReservationRepository>();
+        services.AddScoped<IUnitOfWork, EfUnitOfWork>();
+
+        services.AddHostedService<EfDatabaseInitializer>();
+        return services;
     }
 
     // --------------------------------------------------------------------------
