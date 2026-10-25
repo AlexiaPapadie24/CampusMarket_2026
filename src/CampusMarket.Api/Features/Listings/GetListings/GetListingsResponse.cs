@@ -7,14 +7,7 @@ public sealed record GetListingsResponse(
     IReadOnlyList<ListingSummary> Items,
     int Page,
     int PageSize,
-    int TotalCount)
-{
-    public static GetListingsResponse FromResult(PagedListingsResult result) => new(
-        result.Items.Select(ListingSummary.FromDomain).ToList(),
-        result.Page,
-        result.PageSize,
-        result.TotalCount);
-}
+    int TotalCount);
 
 /// <summary>Short form of a listing, enough for a list view.</summary>
 public sealed record ListingSummary(

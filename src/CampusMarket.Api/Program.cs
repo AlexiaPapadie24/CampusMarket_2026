@@ -1,11 +1,5 @@
 using System.Text.Json.Serialization;
 using CampusMarket.Api.Features.Listings;
-using CampusMarket.Api.Features.Listings.CreateListing;
-using CampusMarket.Api.Features.Listings.DeleteListing;
-using CampusMarket.Api.Features.Listings.GetListingById;
-using CampusMarket.Api.Features.Listings.GetListings;
-using CampusMarket.Api.Features.Listings.PublishListing;
-using CampusMarket.Api.Features.Listings.UpdateListing;
 using CampusMarket.Api.Features.Members.CreateMember;
 using CampusMarket.Api.Features.Members.DeleteMember;
 using CampusMarket.Api.Features.Members;
@@ -35,20 +29,16 @@ builder.Services.AddSingleton<UpdateMemberHandler>();
 builder.Services.AddSingleton<DeleteMemberHandler>();
 builder.Services.AddSingleton<GetMemberByIdHandler>();
 builder.Services.AddSingleton<GetMembersHandler>();
-builder.Services.AddSingleton<CreateListingHandler>();
-builder.Services.AddSingleton<PublishListingHandler>();
-builder.Services.AddSingleton<GetListingsHandler>();
-builder.Services.AddSingleton<GetListingByIdHandler>();
-builder.Services.AddSingleton<UpdateListingHandler>();
-builder.Services.AddSingleton<DeleteListingHandler>();
 builder.Services.AddSingleton<ReserveListingHandler>();
+
+// Listings: every handler registered against its CQRS interface.
+builder.Services.AddListingsHandlers();
 
 var app = builder.Build();
 
 // Feature endpoints (one vertical slice each, endpoints hold no logic).
 app.MapMembersEndpoints();       // group /api/members: CreateMember, GetMemberById, GetMembers, UpdateMember, DeleteMember
-app.MapListingsEndpoints();      // group /api/listings: CreateListing, GetListings, GetListingById, UpdateListing, DeleteListing
-app.MapPublishListingEndpoint();
+app.MapListingsEndpoints();      // group /api/listings: CreateListing, GetListings, GetListingById, UpdateListing, DeleteListing, PublishListing
 app.MapReserveListingEndpoint();
 
 app.Run();

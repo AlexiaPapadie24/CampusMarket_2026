@@ -1,23 +1,39 @@
 using CampusMarket.Api.Common;
+using CampusMarket.Api.Common.Cqrs;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace CampusMarket.Api.Features.Listings.PublishListing;
 
 public static class PublishListingEndpoint
 {
-    public static IEndpointRouteBuilder MapPublishListingEndpoint(this IEndpointRouteBuilder app)
+    // POST /api/listings/{id}/publish
+    public static RouteGroupBuilder MapPublishListingEndpoint(this RouteGroupBuilder group)
     {
-        app.MapPost("/api/listings/{id:guid}/publish", async (
+        group.MapPost("{id:guid}/publish", HandleAsync);
+        return group;
+    }
+
+    private static async Task<Results<Ok<PublishListingResponse>, BadRequest<ErrorPayload>, JsonHttpResult<ErrorPayload>, NotFound<ErrorPayload>, Conflict<ErrorPayload>>>
+        HandleAsync(
             Guid id,
             PublishListingRequest request,
-            PublishListingHandler handler,
-            CancellationToken cancellationToken) =>
+            ICommandHandler<PublishListingCommand, PublishListingResponse> handler,
+            CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(new PublishListingCommand(id, request.SellerId), cancellationToken);
+
+        if (result.IsSuccess)
+            return TypedResults.Ok(result.Value);
+
+        var error = result.Error!;
+        var payload = new ErrorPayload(error.Code, error.Message);
+
+        return error.Type switch
         {
-            var command = new PublishListingCommand(id, request.SellerId);
-            var result = await handler.HandleAsync(command, cancellationToken);
-
-            return result.ToHttpResult();
-        });
-
-        return app;
+            ErrorType.Forbidden => TypedResults.Json(payload, statusCode: StatusCodes.Status403Forbidden),   // not the owner
+            ErrorType.NotFound => TypedResults.NotFound(payload),
+            ErrorType.Conflict => TypedResults.Conflict(payload),
+            _ => TypedResults.BadRequest(payload)                                                            // not a draft (R1)
+        };
     }
 }

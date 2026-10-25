@@ -1,10 +1,11 @@
 using CampusMarket.Api.Common;
+using CampusMarket.Api.Common.Cqrs;
 using CampusMarket.Api.Domain.Listings;
 using CampusMarket.Api.Infrastructure;
 
 namespace CampusMarket.Api.Features.Listings.DeleteListing;
 
-public sealed class DeleteListingHandler
+public sealed class DeleteListingHandler : ICommandHandler<DeleteListingCommand>
 {
     private readonly IListingRepository _listings;
     private readonly IUnitOfWork _unitOfWork;

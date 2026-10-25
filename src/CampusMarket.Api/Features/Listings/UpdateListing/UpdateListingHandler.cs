@@ -1,12 +1,12 @@
 using CampusMarket.Api.Common;
-using CampusMarket.Api.Domain;
+using CampusMarket.Api.Common.Cqrs;
 using CampusMarket.Api.Domain.Listings;
 using CampusMarket.Api.Domain.ValueObjects;
 using CampusMarket.Api.Infrastructure;
 
 namespace CampusMarket.Api.Features.Listings.UpdateListing;
 
-public sealed class UpdateListingHandler
+public sealed class UpdateListingHandler : ICommandHandler<UpdateListingCommand, UpdateListingResponse>
 {
     private readonly IListingRepository _listings;
     private readonly IUnitOfWork _unitOfWork;
@@ -17,25 +17,25 @@ public sealed class UpdateListingHandler
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<Result<Listing>> HandleAsync(UpdateListingCommand command, CancellationToken cancellationToken = default)
+    public async Task<Result<UpdateListingResponse>> HandleAsync(UpdateListingCommand command, CancellationToken cancellationToken = default)
     {
         var errors = UpdateListingValidator.Validate(command);
         if (errors.Count > 0)
-            return Result<Listing>.Failure(Error.Validation(string.Join(" ", errors)));
+            return Result<UpdateListingResponse>.Failure(Error.Validation(string.Join(" ", errors)));
 
         var listing = await _listings.GetByIdAsync(command.ListingId, cancellationToken);
         if (!listing.IsSuccess)
-            return listing;
+            return Result<UpdateListingResponse>.Failure(listing.Error!);
 
-        // The domain rejects Reserved/Sold with Listing.NotEditable (409) and increments Version.
         var askingPrice = Money.Create(command.AskingPrice);
         if (!askingPrice.IsSuccess)
-            return Result<Listing>.Failure(askingPrice.Error!);
+            return Result<UpdateListingResponse>.Failure(askingPrice.Error!);
 
         var originalPrice = Money.Create(command.OriginalPrice);
         if (!originalPrice.IsSuccess)
-            return Result<Listing>.Failure(originalPrice.Error!);
+            return Result<UpdateListingResponse>.Failure(originalPrice.Error!);
 
+        // The domain rejects Reserved/Sold with Listing.NotEditable (409) and increments Version.
         var updated = listing.Value.Update(
             command.Title,
             command.Category,
@@ -43,18 +43,17 @@ public sealed class UpdateListingHandler
             askingPrice.Value,
             originalPrice.Value,
             command.AgeInMonths);
-
         if (!updated.IsSuccess)
-            return Result<Listing>.Failure(updated.Error!);
+            return Result<UpdateListingResponse>.Failure(updated.Error!);
 
         var persisted = await _listings.UpdateAsync(listing.Value, cancellationToken);
         if (!persisted.IsSuccess)
-            return Result<Listing>.Failure(persisted.Error!);
+            return Result<UpdateListingResponse>.Failure(persisted.Error!);
 
         var saved = await _unitOfWork.SaveChangesAsync(cancellationToken);
         if (!saved.IsSuccess)
-            return Result<Listing>.Failure(saved.Error!);
+            return Result<UpdateListingResponse>.Failure(saved.Error!);
 
-        return Result<Listing>.Success(listing.Value);
+        return Result<UpdateListingResponse>.Success(UpdateListingResponse.FromDomain(listing.Value));
     }
 }

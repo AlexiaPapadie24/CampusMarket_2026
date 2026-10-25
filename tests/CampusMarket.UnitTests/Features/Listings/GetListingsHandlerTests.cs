@@ -49,9 +49,9 @@ public class GetListingsHandlerTests
 
         var result = await _handler.HandleAsync(Query());
 
-        var item = Assert.Single(result.Items);
+        var item = Assert.Single(result.Value.Items);
         Assert.Equal(active.Id, item.Id);
-        Assert.Equal(1, result.TotalCount);
+        Assert.Equal(1, result.Value.TotalCount);
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public class GetListingsHandlerTests
 
         var result = await _handler.HandleAsync(Query(category: Category.Textbooks));
 
-        var item = Assert.Single(result.Items);
+        var item = Assert.Single(result.Value.Items);
         Assert.Equal(book.Id, item.Id);
     }
 
@@ -75,7 +75,7 @@ public class GetListingsHandlerTests
 
         var result = await _handler.HandleAsync(Query(minPrice: 10m, maxPrice: 50m));
 
-        var ids = result.Items.Select(l => l.Id).ToList();
+        var ids = result.Value.Items.Select(l => l.Id).ToList();
         Assert.Equal(2, ids.Count);
         Assert.Contains(cheap.Id, ids);
         Assert.Contains(middle.Id, ids);
@@ -90,11 +90,11 @@ public class GetListingsHandlerTests
 
         var result = await _handler.HandleAsync(Query(page: 2, pageSize: 1));
 
-        var item = Assert.Single(result.Items);
+        var item = Assert.Single(result.Value.Items);
         Assert.Equal("B item", item.Title);
-        Assert.Equal(2, result.Page);
-        Assert.Equal(1, result.PageSize);
-        Assert.Equal(3, result.TotalCount);
+        Assert.Equal(2, result.Value.Page);
+        Assert.Equal(1, result.Value.PageSize);
+        Assert.Equal(3, result.Value.TotalCount);
     }
 
     [Fact]
@@ -104,8 +104,8 @@ public class GetListingsHandlerTests
 
         var result = await _handler.HandleAsync(Query(page: 99));
 
-        Assert.Empty(result.Items);
-        Assert.Equal(1, result.TotalCount);
+        Assert.Empty(result.Value.Items);
+        Assert.Equal(1, result.Value.TotalCount);
     }
 
     [Fact]
@@ -115,9 +115,9 @@ public class GetListingsHandlerTests
 
         var result = await _handler.HandleAsync(Query(page: 0, pageSize: 0));
 
-        Assert.Equal(1, result.Page);
-        Assert.Equal(20, result.PageSize);
-        Assert.Single(result.Items);
+        Assert.Equal(1, result.Value.Page);
+        Assert.Equal(20, result.Value.PageSize);
+        Assert.Single(result.Value.Items);
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public class GetListingsHandlerTests
         var book = await AddActiveAsync("Book", Category.Textbooks, 30m);
         var result = await _handler.HandleAsync(Query());
 
-        var response = GetListingsResponse.FromResult(result);
+        var response = result.Value;
 
         var summary = Assert.Single(response.Items);
         Assert.Equal(book.Id, summary.Id);
