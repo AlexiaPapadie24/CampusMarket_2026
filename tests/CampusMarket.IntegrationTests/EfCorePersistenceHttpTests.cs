@@ -1,0 +1,269 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using CampusMarket.Api.Domain;
+using CampusMarket.Api.Infrastructure.Ef;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace CampusMarket.IntegrationTests;
+
+public sealed class EfCorePersistenceHttpTests
+{
+    [Fact]
+    public async Task EfCore_host_persists_listing_through_http_crud_requests()
+    {
+        await using var factory = await EfCoreApiFactory.CreateAsync();
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.Equal("Microsoft.EntityFrameworkCore.Sqlite", database.Database.ProviderName);
+            Assert.IsType<EfMemberRepository>(scope.ServiceProvider.GetRequiredService<CampusMarket.Api.Domain.Members.IMemberRepository>());
+            Assert.IsType<EfListingRepository>(scope.ServiceProvider.GetRequiredService<CampusMarket.Api.Domain.Listings.IListingRepository>());
+            Assert.IsType<EfReservationRepository>(scope.ServiceProvider.GetRequiredService<CampusMarket.Api.Domain.Reservations.IReservationRepository>());
+            Assert.Equal(0, await database.Members.CountAsync());
+            Assert.Equal(0, await database.Listings.CountAsync());
+            Assert.Equal(0, await database.Reservations.CountAsync());
+        }
+
+        using (var emptyMembers = await factory.Client.GetAsync("/api/members"))
+        {
+            Assert.Equal(HttpStatusCode.OK, emptyMembers.StatusCode);
+            Assert.Equal("[]", await emptyMembers.Content.ReadAsStringAsync());
+        }
+
+        using var createdSellerResponse = await factory.Client.PostAsJsonAsync(
+            "/api/members",
+            new { name = "Persistence Seller", email = "seller@example.edu" });
+        Assert.Equal(HttpStatusCode.Created, createdSellerResponse.StatusCode);
+        var sellerBody = await createdSellerResponse.Content.ReadFromJsonAsync<JsonElement>();
+        var sellerId = sellerBody.GetProperty("id").GetGuid();
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var seller = await database.Members.SingleAsync();
+            Assert.Equal(sellerId, seller.Id);
+            Assert.Equal("seller@example.edu", seller.Email.Value);
+        }
+
+        using var createdListingResponse = await factory.Client.PostAsJsonAsync(
+            "/api/listings",
+            new
+            {
+                sellerId,
+                title = "SQLite Persistence",
+                category = "Textbooks",
+                condition = "Good",
+                originalPrice = 40.25m,
+                askingPrice = 19.95m,
+                ageInMonths = 11
+            });
+        Assert.Equal(HttpStatusCode.Created, createdListingResponse.StatusCode);
+        var createdListingBody = await createdListingResponse.Content.ReadFromJsonAsync<JsonElement>();
+        var listingId = createdListingBody.GetProperty("id").GetGuid();
+        Assert.Equal(19.95m, createdListingBody.GetProperty("askingPrice").GetDecimal());
+        Assert.Equal(40.25m, createdListingBody.GetProperty("originalPrice").GetDecimal());
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var listing = await database.Listings.SingleAsync();
+            Assert.Equal(listingId, listing.Id);
+            Assert.Equal(sellerId, listing.SellerId);
+            Assert.Equal(19.95m, listing.AskingPrice.Amount);
+            Assert.Equal(40.25m, listing.OriginalPrice.Amount);
+            Assert.Equal(ListingStatus.Draft, listing.Status);
+        }
+
+        using (var readListingResponse = await factory.Client.GetAsync($"/api/listings/{listingId}"))
+        {
+            Assert.Equal(HttpStatusCode.OK, readListingResponse.StatusCode);
+            var readListingBody = await readListingResponse.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal(listingId, readListingBody.GetProperty("id").GetGuid());
+            Assert.Equal(19.95m, readListingBody.GetProperty("askingPrice").GetDecimal());
+            Assert.Equal(40.25m, readListingBody.GetProperty("originalPrice").GetDecimal());
+        }
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.Equal(19.95m, (await database.Listings.SingleAsync()).AskingPrice.Amount);
+        }
+
+        using var updatedListingResponse = await factory.Client.PutAsJsonAsync(
+            $"/api/listings/{listingId}",
+            new
+            {
+                title = "Updated SQLite Persistence",
+                category = "Textbooks",
+                condition = "Good",
+                askingPrice = 21.37m,
+                originalPrice = 45.81m,
+                ageInMonths = 12
+            });
+        Assert.Equal(HttpStatusCode.OK, updatedListingResponse.StatusCode);
+        var updatedListingBody = await updatedListingResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Updated SQLite Persistence", updatedListingBody.GetProperty("title").GetString());
+        Assert.Equal(21.37m, updatedListingBody.GetProperty("askingPrice").GetDecimal());
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var listing = await database.Listings.SingleAsync();
+            Assert.Equal("Updated SQLite Persistence", listing.Title);
+            Assert.Equal(21.37m, listing.AskingPrice.Amount);
+            Assert.Equal(45.81m, listing.OriginalPrice.Amount);
+        }
+
+        using var deletedListingResponse = await factory.Client.DeleteAsync($"/api/listings/{listingId}");
+        Assert.Equal(HttpStatusCode.NoContent, deletedListingResponse.StatusCode);
+        Assert.Equal(string.Empty, await deletedListingResponse.Content.ReadAsStringAsync());
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.False(await database.Listings.AnyAsync(listing => listing.Id == listingId));
+        }
+
+        using var missingListingResponse = await factory.Client.GetAsync($"/api/listings/{listingId}");
+        Assert.Equal(HttpStatusCode.NotFound, missingListingResponse.StatusCode);
+        var missingListingBody = await missingListingResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Listing.NotFound", missingListingBody.GetProperty("code").GetString());
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.False(await database.Listings.AnyAsync(listing => listing.Id == listingId));
+        }
+    }
+
+    [Fact]
+    public async Task Duplicate_member_email_returns_conflict_without_persisting_a_second_member()
+    {
+        await using var factory = await EfCoreApiFactory.CreateAsync();
+
+        using var firstResponse = await factory.Client.PostAsJsonAsync(
+            "/api/members",
+            new { name = "First Member", email = "same@example.edu" });
+        Assert.Equal(HttpStatusCode.Created, firstResponse.StatusCode);
+        var firstBody = await firstResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("First Member", firstBody.GetProperty("name").GetString());
+        Assert.Equal("same@example.edu", firstBody.GetProperty("email").GetProperty("value").GetString());
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.Equal(1, await database.Members.CountAsync());
+        }
+
+        using var duplicateResponse = await factory.Client.PostAsJsonAsync(
+            "/api/members",
+            new { name = "Duplicate Member", email = "SAME@EXAMPLE.EDU" });
+        Assert.Equal(HttpStatusCode.Conflict, duplicateResponse.StatusCode);
+        var errorBody = await duplicateResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Member.EmailExists", errorBody.GetProperty("code").GetString());
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.Equal(1, await database.Members.CountAsync());
+            Assert.Equal("First Member", (await database.Members.SingleAsync()).Name);
+        }
+    }
+
+    [Fact]
+    public async Task Reservation_http_flow_persists_success_and_does_not_persist_a_rejected_attempt()
+    {
+        await using var factory = await EfCoreApiFactory.CreateAsync();
+        var sellerId = await CreateMemberAsync(factory.Client, "Reservation Seller", "reservation-seller@example.edu");
+        var buyerId = await CreateMemberAsync(factory.Client, "Reservation Buyer", "reservation-buyer@example.edu");
+        var listingId = await CreateListingAsync(factory.Client, sellerId, "Reservation Persistence");
+
+        using (var draftReservationResponse = await factory.Client.PostAsJsonAsync(
+                   $"/api/listings/{listingId}/reservations",
+                   new { buyerId }))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, draftReservationResponse.StatusCode);
+            var errorBody = await draftReservationResponse.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("Listing.NotAvailable", errorBody.GetProperty("code").GetString());
+        }
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.Equal(0, await database.Reservations.CountAsync());
+            var draft = await database.Listings.SingleAsync(listing => listing.Id == listingId);
+            Assert.Equal(ListingStatus.Draft, draft.Status);
+            Assert.Equal(1, draft.Version);
+        }
+
+        using (var publishResponse = await factory.Client.PostAsJsonAsync(
+                   $"/api/listings/{listingId}/publish",
+                   new { sellerId }))
+        {
+            Assert.Equal(HttpStatusCode.OK, publishResponse.StatusCode);
+            var publishBody = await publishResponse.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal(listingId, publishBody.GetProperty("id").GetGuid());
+            Assert.Equal("Active", publishBody.GetProperty("status").GetString());
+        }
+
+        using var reservationResponse = await factory.Client.PostAsJsonAsync(
+            $"/api/listings/{listingId}/reservations",
+            new { buyerId });
+        Assert.Equal(HttpStatusCode.Created, reservationResponse.StatusCode);
+        var reservationBody = await reservationResponse.Content.ReadFromJsonAsync<JsonElement>();
+        var reservationId = reservationBody.GetProperty("id").GetGuid();
+        Assert.Equal(listingId, reservationBody.GetProperty("listingId").GetGuid());
+        Assert.Equal(buyerId, reservationBody.GetProperty("buyerId").GetGuid());
+        Assert.Equal("Active", reservationBody.GetProperty("status").GetString());
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var reservation = await database.Reservations.SingleAsync();
+            Assert.Equal(reservationId, reservation.Id);
+            Assert.Equal(listingId, reservation.ListingId);
+            Assert.Equal(buyerId, reservation.BuyerId);
+            Assert.Equal(ReservationStatus.Active, reservation.Status);
+            Assert.Equal(48, (reservation.ExpiresAt - reservation.CreatedAt).TotalHours);
+
+            var listing = await database.Listings.SingleAsync();
+            Assert.Equal(ListingStatus.Reserved, listing.Status);
+            Assert.Equal(3, listing.Version);
+        }
+    }
+
+    private static async Task<Guid> CreateMemberAsync(HttpClient client, string name, string email)
+    {
+        using var response = await client.PostAsJsonAsync("/api/members", new { name, email });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(name, body.GetProperty("name").GetString());
+        Assert.Equal(email, body.GetProperty("email").GetProperty("value").GetString());
+        return body.GetProperty("id").GetGuid();
+    }
+
+    private static async Task<Guid> CreateListingAsync(HttpClient client, Guid sellerId, string title)
+    {
+        using var response = await client.PostAsJsonAsync(
+            "/api/listings",
+            new
+            {
+                sellerId,
+                title,
+                category = "Textbooks",
+                condition = "Good",
+                originalPrice = 40.25m,
+                askingPrice = 19.95m,
+                ageInMonths = 11
+            });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(title, body.GetProperty("title").GetString());
+        Assert.Equal("Draft", body.GetProperty("status").GetString());
+        return body.GetProperty("id").GetGuid();
+    }
+}

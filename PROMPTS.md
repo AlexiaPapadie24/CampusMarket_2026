@@ -63,16 +63,31 @@ Be transparent about how each skill was written (for example: "written by hand",
 _No entries yet._
 
 ### `efcore-sqlite-repositories` (Laura)
-
-_No entries yet._
-
+efcore-sqlite-repositories (Laura)
+efcore-sqlite-repositories: run 1 (2026-10-25, Laura)
+- What I asked: I asked Claude to read .claude/skills/efcore-sqlite-repositories/SKILL.md, inspect the existing architecture, and implement EF Core + SQLite persistence without changing repository interfaces, handlers, endpoints, domain types or existing behavior. The prompt specified AppDbContext, entity mappings, the three EF repositories, EfUnitOfWork, value conversions, Listing.Version concurrency mapping, Scoped lifetimes, EnsureCreated, enum/string storage, the CampusMarket connection string and provider registration. Tests and unrelated/team-owned files were explicitly excluded.
+- Skill that ran: .claude/skills/efcore-sqlite-repositories/SKILL.md (commit/hash unavailable).
+- What Claude generated: The initial EF Core infrastructure (AppDbContext, entity configurations, EfListingRepository, EfMemberRepository, EfReservationRepository, EfUnitOfWork and supporting persistence classes), package/configuration changes and provider registration. Claude delivered the result as efcore-sqlite-infrastructure.zip; it was then integrated into the project.
+- Verdict: PARTLY OK. The initial implementation provided the main EF Core + SQLite structure, but the first validation exposed issues that the skill needed to guard against more explicitly.
+- Problems observed: The restored dependency graph contained vulnerable SQLitePCLRaw.lib.e_sqlite3 2.1.11 (NU1903). Listing.SoldPrice is nullable (Money?), but its converter was defined for non-nullable Money, producing CS8620. The initial implementation also needed clearer checks around preserving the existing repository behavior and verifying the Reservation and concurrency-related persistence requirements.
+- Change made to the skill: Added a dedicated package-security and nullable-conversion section. The skill now requires checking the resolved transitive SQLitePCLRaw package graph and NuGet advisories after restore, using the smallest compatible safe dependency override, verifying all resolved SQLitePCLRaw components, and matching converters to nullable property types. It also makes the handler/DbContext Scoped lifetime prerequisite and the repository behavior/error contracts explicit.
+- Why: A successful top-level package reference or an API build alone does not prove that the resolved native SQLite dependency is safe, and a converter must match the actual nullable property type. The more explicit repository and DI checks reduce the risk of changing behavior while replacing InMemory persistence.
+- Re-run result: The follow-up remediation pinned SQLitePCLRaw.bundle_e_sqlite3 to 2.1.12 and introduced a nullable-compatible SoldPrice converter without changing domain nullability. Restore and the vulnerability audit succeeded, and the solution build completed with 0 warnings and 0 errors. The follow-up changes were integrated/validated with Copilot SDK; they are not attributed to Claude's original ZIP generation.
 ### `unit-testing` (Mario)
 
 _No entries yet._
 
 ### `integration-testing` (Laura)
 
-_No entries yet._
+integration-testing: run 1 (2026-10-25, Laura)
+- What I asked: I prepared the integration-testing task around the skill requirements: verify the EF Core setup, use WebApplicationFactory<Program> and real HTTP requests, select the EF provider in the test host, and use an isolated SQLite in-memory database for each test. The implementation session was carried out in VS Code with Copilot SDK, which read and followed the checked-in skill.
+- Skill that ran: .claude/skills/integration-testing/SKILL.md (read from the repository; no commit/hash available).
+- What was generated: An integration-test project, WebApplicationFactory setup and HTTP persistence tests. The first tests covered Listing create/read/update/delete and duplicate Member email, with database-state assertions.
+- Verdict: PARTLY OK. The initial test run exposed a test-host configuration issue: the InMemory provider was selected instead of EF Core because of configuration precedence. After correcting the test-host configuration, the focused suite passed (2 passed, 0 failed).
+- Problems observed: The initial test suite did not yet cover Reservation success/failure persistence. The skill also needed more explicit requirements for checking response bodies, deterministic database isolation, and disposing partially initialized test infrastructure if setup failed.
+- Change made to the skill: Clarified the order of prerequisites (EF implementation and Scoped handler lifetimes first), test-host provider override, per-test database isolation, persistence assertions after HTTP requests, and cleanup on both normal and exceptional paths. Added explicit Reservation success/failure scenarios and response-body assertions. The current skill also says not to add R8/concurrency tests unless they are part of the assigned scope.
+- Why: Without explicit provider selection, a test can pass against InMemory while appearing to validate SQLite. Without Reservation assertions and robust cleanup, important persistence behavior and resource leaks can go undetected.
+- Re-run result: The test host was configured to use EF Core/SQLite. Reservation rejection and successful persistence were added and verified. The final in-scope integration suite passed 3 tests; the UnitTests suite passed 158 tests. The solution build completed with 0 warnings and 0 errors. The integration-test implementation and follow-up refinements were performed with Copilot SDK, not Claude Code.
 
 ### `code-review` (Ioana)
 
@@ -115,4 +130,5 @@ One row per skill improvement that came from bad output.
 
 | Skill | Bad output (what went wrong) | Fix in SKILL.md | Result after re-run |
 |-------|------------------------------|-----------------|---------------------|
-| | | | |
+| `efcore-sqlite-repositories` | Vulnerable transitive SQLitePCLRaw 2.1.11 and CS8620 for nullable `SoldPrice`. | Require auditing the resolved transitive package graph and using a converter matching `Money?`. | Package graph resolved to SQLitePCLRaw 2.1.12, vulnerability audit reported none, and solution build had no warnings. |
+| `integration-testing` | Reservation persistence and exceptional setup cleanup were missing from the initial test suite; a test-host provider-selection issue also caused the first test run to use InMemory. | Require reservation HTTP success/failure persistence assertions and cleanup on setup failures; isolate each test with its own named shared-memory database and open anchor connection. Do not require R8 unless it is explicitly in scope. | Reservation HTTP success/failure and persistence tests pass in SQLite; the current assignment does not include an R8 concurrency test. |
