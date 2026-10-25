@@ -11,7 +11,7 @@ Team: Ioana, Alexia, Laura, Mario.
 
 | # | Skill | Owner | Status |
 |---|-------|-------|--------|
-| 1 | `cqrs` | Alexia | v2, run on Listings (6 slices) |
+| 1 | `cqrs` | Alexia | |
 | 2 | `efcore-sqlite-repositories` | Laura | |
 | 3 | `unit-testing` | Mario | |
 | 4 | `integration-testing` | Laura | |
@@ -23,7 +23,7 @@ Be transparent about how each skill was written (for example: "written by hand",
 
 | Skill | How it was written | Who reviewed it |
 |-------|--------------------|-----------------|
-| `cqrs` | First draft generated with Claude (Claude Code session), using the `code-review` skill's CQRS rules and the professor's requirements as input; read and checked by Alexia. | Alexia |
+| `cqrs` | | |
 | `efcore-sqlite-repositories` | | |
 | `unit-testing` | | |
 | `integration-testing` | | |
@@ -60,42 +60,7 @@ Be transparent about how each skill was written (for example: "written by hand",
 
 ### `cqrs` (Alexia)
 
-### cqrs: run 1 (2026-10-25, Alexia)
-
-- **What I asked:** `Use the cqrs skill on the Listings resource.`
-- **Skill that ran:** `.claude/skills/cqrs/SKILL.md` v1 (the lines that changed are in the Before block below; v1 and v2 were written in the same session and only v2 is committed, on branch `feature/cqrs-listings`)
-- **What Claude generated:** `Common/Cqrs/ICommandHandler.cs`, `Common/Cqrs/IQueryHandler.cs`, `Features/Listings/ListingsModule.cs`, `UpdateListingResponse.cs`, `PublishListingResponse.cs`; rewrote the 6 Listings handlers (Create, Update, Delete, Publish, GetById, GetListings) to implement `ICommandHandler` / `IQueryHandler` and return response records; rewrote the 6 endpoints to inject the handler interfaces and use `TypedResults`; moved Publish into the `/api/listings` group; removed `PagedListingsResult`; `Program.cs` now calls `AddListingsHandlers()`; adapted 18 lines in 3 existing test files so they compile.
-- **Verdict:** WRONG
-- **Problem observed:** `Features/Listings/GetListings/GetListingsEndpoint.cs:19` declares `Results<Ok<GetListingsResponse>, BadRequest<ErrorPayload>>` and has a `BadRequest` branch, but `GetListingsHandler` only ever returns `Success` (an empty page is a valid answer). This breaks the skill's own rule "List in `Results<...>` only the error types the handler can really return". The skill's endpoint template always showed an error switch and said nothing about a handler that cannot fail, so Claude added a "just in case" 400. Everything else passed: build, all unit tests, Postman Listings collection 42/42.
-- **Change made to the skill:**
-  - Before:
-    ```
-    List in `Results<...>` only the error types the handler can really return (read the handler and the domain methods it calls). Every slice endpoint ...
-    ```
-  - After:
-    ```
-    List in `Results<...>` only the error types the handler can really return (read the handler and the domain methods it calls).
-
-    **A handler that cannot fail.** If every `return` in the handler is a `Success` (for example a list query that returns an empty page when nothing matches), the endpoint has no error branch at all: its return type is only the success type, and it returns the value directly.
-    (+ code example returning `Task<Ok<<UseCase>Response>>`)
-
-    Never add a `BadRequest` "just in case": a 400 caused by a malformed query string or route value (for example an unknown enum value) is returned by the framework's model binding, not by the handler.
-    ```
-    and a new line in the final checklist:
-    ```
-    - [ ] For every endpoint, each error type in `Results<...>` matches an error its handler can really return; an endpoint whose handler cannot fail has no error type.
-    ```
-- **Why:** the template only covered handlers that can fail, so the model filled the gap with an unreachable error branch.
-- **Re-run result:** see run 2.
-
-### cqrs: run 2 (2026-10-25, Alexia)
-
-- **What I asked:** `Use the cqrs skill on the GetListings slice of Listings.`
-- **Skill that ran:** `.claude/skills/cqrs/SKILL.md` v2 (committed on branch `feature/cqrs-listings`)
-- **What Claude generated:** rewrote `Features/Listings/GetListings/GetListingsEndpoint.cs`: the return type is now `Task<Ok<GetListingsResponse>>` with no error branch.
-- **Verdict:** OK
-- **Problem observed:** none. `?category=Cars` still returns 400 from model binding (Postman "Get Listings - Unknown Category (400)" passes).
-- **Re-run result:** the unreachable `BadRequest` is gone; no new problem. Build OK, all unit tests pass, Postman Listings collection 42/42, the new checklist line passes for all 6 Listings endpoints.
+_No entries yet._
 
 ### `efcore-sqlite-repositories` (Laura)
 
@@ -111,7 +76,36 @@ _No entries yet._
 
 ### `code-review` (Ioana)
 
-_No entries yet._
+#### code-review: run 1 (<YYYY-MM-DD>, Ioana)
+
+- **Where I ran it:** `<fill in: Claude chat with the 7 domain files pasted / Claude Code>`. The output summary says "7 files ... no README, handlers, endpoints or tests were provided", so the files were pasted, not read from the repository.
+- **What I asked:** `<paste the exact prompt>`
+- **Skill that ran:** `.claude/skills/code-review/SKILL.md`, version 2 (commit: `<hash>`)
+- **What Claude generated:** a summary line and a table with 2 findings (1 Critical, 1 Major) about `Listing` / `Reservation`.
+- **Verdict:** PARTLY WRONG. Both findings are real (the aggregate does not enforce that a transition on `Listing` and on its `Reservation` happen together; `Reservation.Expire()` never checks `ExpiresAt`).
+- **Problems observed (check each one before keeping it here):**
+  1. Line numbers do not match the repository: `ReleaseReservation` is at line 142 and `MarkSold` at line 153 (`grep -n` on `Listing.cs`), the review says 102 and 113. Same for `Reservation.cs`.
+  2. Paths are only file names (`Listing.cs:102`), not relative to the repository root.
+  3. Finding 1 is Critical, but today's handlers call both methods correctly: the invariant is not broken by any current code path. Major is the right severity.
+  4. The proposed fix "make the transitions `internal`" does not close the gap: handlers are in the same assembly and could still call them separately.
+- **Change made to the skill (v2 to v3):**
+  - Before:
+    ```
+    If you cannot confirm it, drop the row. Never write "possible" or "maybe" rows.
+    ```
+    ```
+    | **Critical** | Breaks a documented business rule, can corrupt or lose data, crashes on valid input, or lets state change without validation. | ...
+    ```
+  - After:
+    ```
+    ... Take the line number from the numbered output of Read or from `Grep -n`, never from counting or estimating, and re-read the cited line right before you write the row.
+    ```
+    ```
+    | **Critical** | ... and a concrete path in the current code triggers it (a caller, an endpoint or a reachable state). If it can only happen through future misuse, it is Major. | ...
+    ```
+    Also added: a rule that stops the review when the files cannot be read from disk; the full relative path in `File:Line`; a check that a proposed fix really works; a final check that every cited line was re-read.
+- **Why:** problems 1 to 4 above.
+- **Re-run result:** `<fill in after running v3 in Claude Code at the repository root: are the line numbers correct now? Is the severity of finding 1 Major?>`
 
 ---
 
@@ -121,4 +115,4 @@ One row per skill improvement that came from bad output.
 
 | Skill | Bad output (what went wrong) | Fix in SKILL.md | Result after re-run |
 |-------|------------------------------|-----------------|---------------------|
-| `cqrs` | `GetListingsEndpoint` declared and returned a `BadRequest` that its handler can never produce (the handler cannot fail). | Added the rule "A handler that cannot fail" with a code example, the note that binding errors are not handler errors, and a checklist line that compares each endpoint's error types with its handler. | Endpoint returns only `Ok<GetListingsResponse>`; build, unit tests and Postman (42/42) still pass. |
+| | | | |
