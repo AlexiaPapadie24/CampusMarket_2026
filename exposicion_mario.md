@@ -5,13 +5,23 @@
 
 ---
 
+## 0. Análisis del repositorio (Fase 1)
+
+- **Framework:** `net10.0` (no .NET Core 3.1 ni .NET 6/7/8), SDK 10.0.401, ASP.NET Core minimal APIs.
+- **Solución:** `CampusMarket.slnx` con tres proyectos: `src/CampusMarket.Api`, `tests/CampusMarket.UnitTests` y `tests/CampusMarket.IntegrationTests`.
+- **Capas de la API (vertical slices):** `Domain/` (Listing, Member, Reservation, ValueObjects), `Features/` (un slice por caso de uso: Create/Get/Update/Delete/Publish de listings, Create/Get/Update/Delete de members y ReserveListing), `Common/` (`Result`, `Error`, CQRS) e `Infrastructure/` (repositorios en memoria y EF Core/SQLite).
+- **Tests existentes:** `tests/CampusMarket.UnitTests` (xUnit, `TestData`, `ResultAssert`, fakes a mano) y `tests/CampusMarket.IntegrationTests` (xUnit + `WebApplicationFactory` + SQLite en memoria).
+- **Dónde aplico mi parte:** la skill `unit-testing`, los tests unitarios que faltaban, la configuración de cobertura (coverlet + ReportGenerator) en ambos proyectos de test, las exclusiones justificadas y las 5 líneas del README.
+
+---
+
 ## 1. Qué he hecho
 
 Mi parte de la asignación es la **skill `unit-testing`** y todo lo que la rodea: tests unitarios, cobertura, exclusiones justificadas y documentación.
 
 ### 1.1. La skill
 
-He creado `.claude/skills/unit-testing/SKILL.md`, la cuarta skill del equipo (junto a `cqrs`, `efcore-sqlite-repositories`, `integration-testing` y `code-review`). Define:
+He creado `.claude/skills/unit-testing/SKILL.md`, una de las cinco skills del equipo (junto a `cqrs`, `efcore-sqlite-repositories`, `integration-testing` y `code-review`). Define:
 
 - **Reglas duras:** xUnit, sin librerías de mocking, fakes escritos a mano, un comportamiento por test, patrón Arrange–Act–Assert, tiempo inyectado con `FixedTimeProvider`.
 - **Forma de los tests:** nombres `<Método>_<Escenario>_<ResultadoEsperado>`, aserciones sobre `Result` y sobre el estado persistido.
@@ -44,18 +54,24 @@ Además he ampliado los tests existentes de `CreateMember`, `DeleteMember`, `Cre
 - Configuración de cobertura en `CampusMarket.UnitTests.csproj`: formato Cobertura, filtro de ensamblado, exclusiones y atributos generados.
 - Informe HTML + XML + resumen de texto generado con ReportGenerator.
 
-**Resultado (alcance unitario):**
+**Resultado (unitario, integración y combinado):**
 
 | Métrica | Valor |
 |---|---|
-| Líneas | **99,8 %** (760/761) |
-| Ramas | **98 %** (246/251) |
-| Métodos | **100 %** (112/112) |
+| Líneas (unitario) | **99,8 %** (760/761) |
+| Ramas (unitario) | **98 %** (246/251) |
+| Métodos (unitario) | **100 %** (112/112) |
+| Líneas (integración) | 61,4 % (827/1345) |
+| Ramas (integración) | 33,8 % (125/369) |
+| Métodos (integración) | 62,3 % (126/202) |
+| Líneas (combinado) | **85,4 %** (1149/1345) |
+| Ramas (combinado) | 75,3 % (278/369) |
+| Métodos (combinado) | 87,6 % (177/202) |
 | Tests unitarios | **248/248** |
 | Tests de integración | **3/3** (PR #15) |
 | Build | **0 errores, 0 warnings** |
 
-La única línea sin cubrir es `CreateMemberHandler.cs:34`, una comprobación defensiva inalcanzable (la validación previa aplica las mismas reglas que `Member.Create`). Está documentada en `docs/coverage/EXCLUSIONS.md`.
+La única línea sin cubrir en el alcance unitario es `CreateMemberHandler.cs:34`, una comprobación defensiva inalcanzable (la validación previa aplica las mismas reglas que `Member.Create`). Está documentada en `docs/coverage/EXCLUSIONS.md`.
 
 ### 1.4. Documentación
 
@@ -101,6 +117,8 @@ Por eso excluyo del alcance unitario:
 - `*Request`: DTOs de entrada sin lógica.
 - `Infrastructure/Ef/*`: adaptadores EF Core; su contrato es la base de datos, así que los cubre el proyecto de integración. Testearlos con unitarios sería testear EF Core, no nuestra lógica.
 - Código generado por el compilador o por source generators.
+
+El proyecto de integración también tiene coverlet configurado (sin exclusiones de negocio), así que genera su propio Cobertura y ReportGenerator fusiona ambos en un informe combinado. Así el número unitario mide la lógica y el combinado demuestra que EF Core y los endpoints no quedan sin probar.
 
 Todas las exclusiones están en `docs/coverage/EXCLUSIONS.md` con una línea de justificación, como pide la asignación.
 
@@ -164,7 +182,26 @@ dotnet test tests/CampusMarket.IntegrationTests/CampusMarket.IntegrationTests.cs
 
 Salida esperada: `3/3` correctos. Cubren la persistencia EF Core/SQLite que queda fuera del alcance unitario.
 
-### 3.7. Añadir un test nuevo
+### 3.7. Cobertura de integración
+
+```bash
+dotnet test tests/CampusMarket.IntegrationTests/CampusMarket.IntegrationTests.csproj /p:CollectCoverage=true
+```
+
+Genera `tests/CampusMarket.IntegrationTests/TestResults/coverage/coverage.cobertura.xml` (61,4 % de líneas: cubre EF Core, endpoints y `Program`).
+
+### 3.8. Informe combinado (unitario + integración)
+
+```bash
+dotnet tool run reportgenerator \
+  -reports:"tests/CampusMarket.UnitTests/TestResults/coverage/coverage.cobertura.xml;tests/CampusMarket.IntegrationTests/TestResults/coverage/coverage.cobertura.xml" \
+  -targetdir:tests/CampusMarket.IntegrationTests/TestResults/coverage/combined \
+  -reporttypes:"Html;TextSummary;Cobertura"
+```
+
+Abre `tests/CampusMarket.IntegrationTests/TestResults/coverage/combined/index.html` para ver el 85,4 % combinado.
+
+### 3.9. Añadir un test nuevo
 
 1. Copia la forma de un test existente del mismo slice.
 2. Usa `TestData` para construir el agregado y `ResultAssert.Failed` para errores esperados.
@@ -181,6 +218,7 @@ Salida esperada: `3/3` correctos. Cubren la persistencia EF Core/SQLite que qued
 - **La skill es ejecutable, no decorativa:** contiene comandos, formas de código, una tabla de exclusiones y un auto-chequeo. Cualquiera del equipo puede pedir “testea el slice X” y obtener el mismo resultado.
 - **158 → 248 tests (+90) con 0 warnings** y sin tocar el comportamiento de producción.
 - **99,8 % de líneas, 98 % de ramas y 100 % de métodos** en el alcance unitario, con **cada exclusión justificada** en `docs/coverage/EXCLUSIONS.md`.
+- **Cobertura en los dos proyectos de test:** unitario 99,8 % y combinado 85,4 %; el combinado incluye EF Core, endpoints y `Program`, así que no hay código "escondido" tras las exclusiones.
 - **Separación de responsabilidades:** unitario para dominio/handlers; integración para EF Core; Postman para la API. No duplicamos tests entre niveles.
 - **Fakes a mano:** el compilador verifica el contrato; no hay magia de mocking.
 - **Determinismo:** reloj inyectado y sin `Thread.Sleep`; los tests tardan ~150 ms.
@@ -190,7 +228,7 @@ Salida esperada: `3/3` correctos. Cubren la persistencia EF Core/SQLite que qued
 
 - **¿Por qué no usáis Moq?** Porque un fake a mano implementa la interfaz real y el compilador detecta cualquier cambio de contrato; además, evita una dependencia y deja explícito qué se simula.
 - **¿Por qué no llegáis al 100 %?** Queda una línea: una comprobación defensiva inalcanzable porque la validación previa aplica las mismas reglas. Se documenta en lugar de borrarla o forzarla con un fake artificial.
-- **¿Por qué excluís EF Core?** Porque su contrato es la base de datos. Se prueba con SQLite real en `CampusMarket.IntegrationTests`; un unitario con un `DbContext` simulado probaría EF Core, no nuestra lógica.
+- **¿Por qué excluís EF Core?** Porque su contrato es la base de datos. Se prueba con SQLite real en `CampusMarket.IntegrationTests`; además, el informe combinado lo incluye y muestra la cobertura end-to-end. Un unitario con un `DbContext` simulado probaría EF Core, no nuestra lógica.
 - **¿Por qué excluís endpoints y `Program`?** Son el adaptador HTTP y el composition root: no tienen lógica propia (regla 6 de la skill `cqrs`) y los cubren Postman y los tests de integración.
 - **¿Cómo sé que el informe es reproducible?** `dotnet-tools.json` fija la versión de ReportGenerator y la configuración de coverlet vive en el `.csproj`; los comandos están en el README y en la skill.
 - **¿Qué pasa si cambia la cultura de la máquina?** El test de `Money.ToString` no asume el separador decimal; el resto de tests no formatea números.

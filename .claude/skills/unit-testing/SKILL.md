@@ -17,13 +17,13 @@ You write the unit tests of one slice (or one class) and you make the coverage r
 1. **xUnit only.** `[Fact]` for one case, `[Theory]` + `[InlineData]` for the same rule with different data. No NUnit, no MSTest.
 2. **No mocking library.** No Moq, NSubstitute or FakeItEasy. Write the fakes by hand in `tests/CampusMarket.UnitTests/Fakes/`, implementing the real interface. A fake is ten lines; a mocking framework hides the contract.
 3. **Real code first.** For a happy path or a normal domain failure, use the real `InMemory*Repository` and `InMemoryUnitOfWork`. Use a failing fake **only** for a branch the real implementation cannot produce (a repository that fails on `AddAsync`, a unit of work that fails on `SaveChangesAsync`, a concurrent delete between `GetByIdAsync` and `DeleteAsync`).
-4. **One behaviour per test.** The name says what is asserted: `<Method>_<Scenario>_<Expected>`, for example `HandleAsync_ReturnsConflict_WhenListingIsNotDraft`. Never `Test1` or `Works`.
+4. **One behaviour per test.** The name says what is asserted: `<Method>_<Scenario>` or `<Method>_<Scenario>_<Expected>`, for example `HandleAsync_UpdatesNameAndEmail` or `HandleAsync_ReturnsConflict_WhenListingIsNotDraft`. Never `Test1` or `Works`.
 5. **Arrange, Act, Assert.** Three blocks, no logic in the assertion, no `Thread.Sleep`. Prefer asserting the returned `Result` **and** the stored state (`GetByIdAsync` / `GetAllAsync`) when the slice writes.
 6. **Time is injected.** Never use `DateTimeOffset.UtcNow` in a test that depends on time. Use `FixedTimeProvider` (below) and pass the same instant to the command setup.
 7. **Expected errors are not exceptions.** Assert `result.IsSuccess == false` plus `result.Error!.Type` and `result.Error.Code`. Use `ResultAssert.Failed` for the common case. Never `Assert.Throws` for a business failure.
 8. **Do not change production code to raise coverage.** If a line is unreachable or is infrastructure (composition root, HTTP endpoint, generated code), exclude it with a justification instead of adding a fake-only branch or a `#pragma`.
 9. **Existing tests must keep passing.** You may add tests, never delete or rename a test that another member wrote.
-10. **Coverage has a scope.** Only the API assembly is measured. The scope and the exclusions are configured once in the test `.csproj`; every exclusion appears in `docs/coverage/EXCLUSIONS.md` with a one-line reason.
+10. **Coverage has a scope.** Only the API assembly is measured. The scope and the exclusions are configured in the test `.csproj` files (one scope per test project); every exclusion appears in `docs/coverage/EXCLUSIONS.md` with a one-line reason.
 
 ## Test project layout
 
@@ -128,7 +128,7 @@ Assert.Equal(StatusCodes.Status409Conflict, StatusOf(error.ToHttpResult()));
 
 ## Coverage setup (do this once per repository)
 
-**1. Packages.** `coverlet.msbuild` in the test project and ReportGenerator as a local tool:
+**1. Packages.** `coverlet.msbuild` in every test project and ReportGenerator as a local tool (the integration project needs its own reference when it exists):
 
 ```bash
 dotnet add tests/CampusMarket.UnitTests/CampusMarket.UnitTests.csproj package coverlet.msbuild
@@ -171,6 +171,31 @@ xdg-open tests/CampusMarket.UnitTests/TestResults/coverage/report/index.html
 
 The console prints the module table (line, branch, method). The HTML report is the artefact to show in class. `TestResults/` is generated output and must stay untracked (`.gitignore`).
 
+### Integration coverage (when a second test project exists)
+
+Coverlet must be configured in **every** test project. The integration project measures exactly the code that unit tests exclude (EF Core adapters, endpoints, `Program`), so give it the same `Include` but no business `Exclude`:
+
+```xml
+<PackageReference Include="coverlet.msbuild" Version="10.1.0" />
+<CollectCoverage>false</CollectCoverage>
+<CoverletOutputFormat>cobertura</CoverletOutputFormat>
+<CoverletOutput>./TestResults/coverage/coverage</CoverletOutput>
+<Include>[CampusMarket.Api]*</Include>
+<ExcludeByAttribute>ExcludeFromCodeCoverage,GeneratedCodeAttribute,CompilerGeneratedAttribute</ExcludeByAttribute>
+<ExcludeByFile>**/obj/**/*.cs</ExcludeByFile>
+```
+
+Run each suite with `/p:CollectCoverage=true` and merge the two Cobertura files:
+
+```bash
+dotnet tool run reportgenerator \
+  -reports:"tests/CampusMarket.UnitTests/TestResults/coverage/coverage.cobertura.xml;tests/CampusMarket.IntegrationTests/TestResults/coverage/coverage.cobertura.xml" \
+  -targetdir:tests/CampusMarket.IntegrationTests/TestResults/coverage/combined \
+  -reporttypes:"Html;TextSummary;Cobertura"
+```
+
+Report the unit number as the primary figure (the assignment asks for unit coverage) and the combined number as the end-to-end picture.
+
 ## Allowed exclusions (write them to `docs/coverage/EXCLUSIONS.md`)
 
 | Excluded | Why (one line) |
@@ -183,6 +208,7 @@ The console prints the module table (line, branch, method). The HTML report is t
 | `Infrastructure/Ef/*` | EF Core + SQLite adapters. Their unit is the database contract, so they are covered by `tests/CampusMarket.IntegrationTests` (real SQLite, `WebApplicationFactory`); unit-testing them would test EF Core, not our logic. |
 | `System.Text.RegularExpressions.Generated.*` | Source-generated regex code, not written by hand. |
 | `GeneratedCodeAttribute`, `CompilerGeneratedAttribute`, `ExcludeFromCodeCoverage` | Compiler-synthesised members (async state machines, records) and code the team explicitly opted out. |
+| `**/obj/**/*.cs` | Build-generated sources under `obj/`; not source code. |
 
 Every row above must also appear in `docs/coverage/EXCLUSIONS.md`; the assignment grades that every exclusion is justified.
 
@@ -192,20 +218,20 @@ Append this block to `README.md`, under the testing section, changing nothing el
 
 ```markdown
 **Unit tests and coverage.** Run `dotnet test tests/CampusMarket.UnitTests/CampusMarket.UnitTests.csproj` to execute the suite.
-To collect coverage in Cobertura format, add `/p:CollectCoverage=true` to that command.
-Generate the HTML report with `dotnet tool run reportgenerator -reports:tests/CampusMarket.UnitTests/TestResults/coverage/coverage.cobertura.xml -targetdir:tests/CampusMarket.UnitTests/TestResults/coverage/report -reporttypes:"Html;TextSummary;Cobertura"`.
-Open `tests/CampusMarket.UnitTests/TestResults/coverage/report/index.html` in a browser to see line and branch coverage per class.
-The exclusions, each with its reason, are listed in `docs/coverage/EXCLUSIONS.md`.
+Add `/p:CollectCoverage=true` to that command to collect line and branch coverage in `tests/CampusMarket.UnitTests/TestResults/coverage/coverage.cobertura.xml`.
+Restore the report tool once with `dotnet tool restore`, then run `dotnet tool run reportgenerator -reports:tests/CampusMarket.UnitTests/TestResults/coverage/coverage.cobertura.xml -targetdir:tests/CampusMarket.UnitTests/TestResults/coverage/report -reporttypes:"Html;TextSummary;Cobertura"`.
+Open `tests/CampusMarket.UnitTests/TestResults/coverage/report/index.html` in a browser to inspect coverage per class.
+Every exclusion, with its justification, is listed in `docs/coverage/EXCLUSIONS.md`.
 ```
 
 ## Self-check (run it before you report back)
 
 1. `dotnet build CampusMarket.slnx` → 0 errors, 0 warnings.
 2. `dotnet test tests/CampusMarket.UnitTests/CampusMarket.UnitTests.csproj` → all green, and the count grew by the number of tests you added.
-3. `dotnet test ... /p:CollectCoverage=true` → the module table prints and `coverage.cobertura.xml` exists.
-4. `dotnet tool run reportgenerator ...` → `report/index.html` exists.
-5. Naming: `grep -rn "public async Task\|public void" tests/CampusMarket.UnitTests --include=*Tests.cs` and confirm every name matches `^[A-Za-z]+_[A-Za-z0-9]+_` (method, scenario, expected). No `Test1`.
+3. `dotnet test ... /p:CollectCoverage=true` for **each** test project → the module table prints and each `coverage.cobertura.xml` exists.
+4. `dotnet tool run reportgenerator ...` → `report/index.html` exists; when a second test project exists, the merged `combined/index.html` exists too.
+5. Naming: `grep -rhoE "public (async )?(Task|void) [A-Za-z0-9_]+" tests/CampusMarket.UnitTests --include=*Tests.cs | sed -E 's/public (async )?(Task|void) //'` and confirm every name matches `^[A-Za-z]+_[A-Za-z0-9]+` (at least `Method_Scenario`). No `Test1`.
 6. No mocking package: `grep -rn "Moq\|NSubstitute\|FakeItEasy" tests/` returns nothing.
 7. No wall clock: `grep -rn "DateTimeOffset.UtcNow\|DateTime.UtcNow" tests/` returns nothing.
-8. Exclusions match the docs: every `Exclude`/`ExcludeByAttribute` entry in the `.csproj` has a row in `docs/coverage/EXCLUSIONS.md`.
+8. Exclusions match the docs: every `Include`/`Exclude`/`ExcludeByAttribute`/`ExcludeByFile` entry in both test `.csproj` files has a row or a scope note in `docs/coverage/EXCLUSIONS.md`.
 9. `git status --short` shows the new test files, the `.csproj`, `docs/coverage/EXCLUSIONS.md`, `dotnet-tools.json` and the five README lines; no `bin/`, `obj/` or `TestResults/`.
