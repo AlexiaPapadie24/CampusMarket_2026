@@ -2,6 +2,7 @@ using CampusMarket.Api.Common;
 using CampusMarket.Api.Domain;
 using CampusMarket.Api.Features.Listings.UpdateListing;
 using CampusMarket.Api.Infrastructure;
+using CampusMarket.UnitTests.Fakes;
 using Xunit;
 
 namespace CampusMarket.UnitTests.Features.Listings;
@@ -114,5 +115,83 @@ public class UpdateListingHandlerTests
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorType.Conflict, result.Error!.Type);
         Assert.Equal("Listing.NotEditable", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ReturnsMoneyError_WhenAskingPriceExceedsTheLimit()
+    {
+        var listing = TestData.Draft(Guid.NewGuid());
+        await _listings.AddAsync(listing);
+        var command = new UpdateListingCommand(
+            listing.Id, "Title", Category.Other, Condition.Good,
+            AskingPrice: 1_000_001m, OriginalPrice: 10m, AgeInMonths: 1);
+
+        var result = await _handler.HandleAsync(command);
+
+        ResultAssert.Failed(result, ErrorType.Validation, "Money.TooLarge");
+    }
+
+    [Fact]
+    public async Task HandleAsync_ReturnsMoneyError_WhenOriginalPriceExceedsTheLimit()
+    {
+        var listing = TestData.Draft(Guid.NewGuid());
+        await _listings.AddAsync(listing);
+        var command = new UpdateListingCommand(
+            listing.Id, "Title", Category.Other, Condition.Good,
+            AskingPrice: 10m, OriginalPrice: 1_000_001m, AgeInMonths: 1);
+
+        var result = await _handler.HandleAsync(command);
+
+        ResultAssert.Failed(result, ErrorType.Validation, "Money.TooLarge");
+    }
+
+    [Fact]
+    public async Task HandleAsync_ReturnsRepositoryError_WhenUpdateFails()
+    {
+        var listing = TestData.Draft(Guid.NewGuid());
+        await _listings.AddAsync(listing);
+        var failing = new FailingListingRepository(_listings)
+        {
+            UpdateError = Error.Conflict("Listing.ConcurrencyConflict", "stale")
+        };
+        var handler = new UpdateListingHandler(failing, new InMemoryUnitOfWork());
+
+        var result = await handler.HandleAsync(CommandFor(listing));
+
+        ResultAssert.Failed(result, ErrorType.Conflict, "Listing.ConcurrencyConflict");
+    }
+
+    [Fact]
+    public async Task HandleAsync_ReturnsSaveError_WhenUnitOfWorkFails()
+    {
+        var listing = TestData.Draft(Guid.NewGuid());
+        await _listings.AddAsync(listing);
+        var handler = new UpdateListingHandler(
+            _listings,
+            new FailingUnitOfWork(Error.Conflict("Persistence.Conflict", "commit failed")));
+
+        var result = await handler.HandleAsync(CommandFor(listing));
+
+        ResultAssert.Failed(result, ErrorType.Conflict, "Persistence.Conflict");
+    }
+
+    [Fact]
+    public void Response_MapsListingFields()
+    {
+        var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Sold);
+
+        var response = UpdateListingResponse.FromDomain(listing);
+
+        Assert.Equal(listing.Id, response.Id);
+        Assert.Equal(listing.SellerId, response.SellerId);
+        Assert.Equal(listing.Title, response.Title);
+        Assert.Equal(listing.Category, response.Category);
+        Assert.Equal(listing.Condition, response.Condition);
+        Assert.Equal(listing.AskingPrice.Amount, response.AskingPrice);
+        Assert.Equal(listing.OriginalPrice.Amount, response.OriginalPrice);
+        Assert.Equal(listing.AgeInMonths, response.AgeInMonths);
+        Assert.Equal(ListingStatus.Sold, response.Status);
+        Assert.Equal(listing.AskingPrice.Amount, response.SoldPrice);
+        Assert.Equal(listing.Version, response.Version);
     }
 }

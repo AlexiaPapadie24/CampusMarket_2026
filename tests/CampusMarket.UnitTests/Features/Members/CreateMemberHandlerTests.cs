@@ -1,6 +1,7 @@
 using CampusMarket.Api.Common;
 using CampusMarket.Api.Features.Members.CreateMember;
 using CampusMarket.Api.Infrastructure;
+using CampusMarket.UnitTests.Fakes;
 using Xunit;
 
 namespace CampusMarket.UnitTests.Features.Members;
@@ -53,5 +54,31 @@ public class CreateMemberHandlerTests
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorType.Conflict, result.Error!.Type);
         Assert.Equal("Member.EmailExists", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ReturnsRepositoryError_WhenAddFails()
+    {
+        var failing = new FailingMemberRepository(_members)
+        {
+            AddError = Error.Conflict("Member.DuplicateId", "duplicate")
+        };
+        var handler = new CreateMemberHandler(failing, new InMemoryUnitOfWork());
+
+        var result = await handler.HandleAsync(new CreateMemberCommand("Ana", "ana@campus.edu"));
+
+        ResultAssert.Failed(result, ErrorType.Conflict, "Member.DuplicateId");
+    }
+
+    [Fact]
+    public async Task HandleAsync_ReturnsSaveError_WhenUnitOfWorkFails()
+    {
+        var handler = new CreateMemberHandler(
+            _members,
+            new FailingUnitOfWork(Error.Conflict("Persistence.Conflict", "commit failed")));
+
+        var result = await handler.HandleAsync(new CreateMemberCommand("Ana", "ana@campus.edu"));
+
+        ResultAssert.Failed(result, ErrorType.Conflict, "Persistence.Conflict");
     }
 }

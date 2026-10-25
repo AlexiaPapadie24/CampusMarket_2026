@@ -690,6 +690,12 @@ If the model does not outperform the baseline, this is reported as a result rath
 | **API** | Every endpoint: happy path and main error cases | Postman collection |
 | **AI** | Handlers tested with `FakePriceSuggester`; model quality measured by the Evaluate tool | xUnit, Evaluate tool |
 
+**Unit tests and coverage.** Run `dotnet test tests/CampusMarket.UnitTests/CampusMarket.UnitTests.csproj` to execute the suite.
+Add `/p:CollectCoverage=true` to that command to collect line and branch coverage in `tests/CampusMarket.UnitTests/TestResults/coverage/coverage.cobertura.xml`.
+Restore the report tool once with `dotnet tool restore`, then run `dotnet tool run reportgenerator -reports:tests/CampusMarket.UnitTests/TestResults/coverage/coverage.cobertura.xml -targetdir:tests/CampusMarket.UnitTests/TestResults/coverage/report -reporttypes:"Html;TextSummary;Cobertura"`.
+Open `tests/CampusMarket.UnitTests/TestResults/coverage/report/index.html` in a browser to inspect coverage per class.
+Every exclusion, with its justification, is listed in `docs/coverage/EXCLUSIONS.md`.
+
 ---
 
 ## 11. Project Plan

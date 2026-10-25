@@ -2,6 +2,7 @@ using CampusMarket.Api.Common;
 using CampusMarket.Api.Domain;
 using CampusMarket.Api.Features.Listings.DeleteListing;
 using CampusMarket.Api.Infrastructure;
+using CampusMarket.UnitTests.Fakes;
 using Xunit;
 
 namespace CampusMarket.UnitTests.Features.Listings;
@@ -73,5 +74,18 @@ public class DeleteListingHandlerTests
         // The listing is still there.
         var stored = await _listings.GetByIdAsync(listing.Id);
         Assert.True(stored.IsSuccess);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ReturnsNotFound_WhenDeleteLosesTheRace()
+    {
+        var listing = TestData.Draft(Guid.NewGuid());
+        await _listings.AddAsync(listing);
+        var failing = new FailingListingRepository(_listings) { DeleteReturnsFalse = true };
+        var handler = new DeleteListingHandler(failing, new InMemoryUnitOfWork());
+
+        var result = await handler.HandleAsync(new DeleteListingCommand(listing.Id));
+
+        ResultAssert.Failed(result, ErrorType.NotFound, "Listing.NotFound");
     }
 }
