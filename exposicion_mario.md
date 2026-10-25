@@ -216,7 +216,7 @@ Abre `tests/CampusMarket.IntegrationTests/TestResults/coverage/combined/index.ht
 ### Argumentos fuertes
 
 - **La skill es ejecutable, no decorativa:** contiene comandos, formas de código, una tabla de exclusiones y un auto-chequeo. Cualquiera del equipo puede pedir “testea el slice X” y obtener el mismo resultado.
-- **158 → 248 tests (+90) con 0 warnings** y sin tocar el comportamiento de producción.
+- **158 → 248 tests unitarios (+90) y 3 de integración, con 0 warnings** y sin tocar el comportamiento de producción.
 - **99,8 % de líneas, 98 % de ramas y 100 % de métodos** en el alcance unitario, con **cada exclusión justificada** en `docs/coverage/EXCLUSIONS.md`.
 - **Cobertura en los dos proyectos de test:** unitario 99,8 % y combinado 85,4 %; el combinado incluye EF Core, endpoints y `Program`, así que no hay código "escondido" tras las exclusiones.
 - **Separación de responsabilidades:** unitario para dominio/handlers; integración para EF Core; Postman para la API. No duplicamos tests entre niveles.
@@ -266,6 +266,15 @@ dotnet tool run reportgenerator \
 
 # integración
 dotnet test tests/CampusMarket.IntegrationTests/CampusMarket.IntegrationTests.csproj
+
+# integración + cobertura
+dotnet test tests/CampusMarket.IntegrationTests/CampusMarket.IntegrationTests.csproj /p:CollectCoverage=true
+
+# informe combinado (unitario + integración)
+dotnet tool run reportgenerator \
+  -reports:"tests/CampusMarket.UnitTests/TestResults/coverage/coverage.cobertura.xml;tests/CampusMarket.IntegrationTests/TestResults/coverage/coverage.cobertura.xml" \
+  -targetdir:tests/CampusMarket.IntegrationTests/TestResults/coverage/combined \
+  -reporttypes:"Html;TextSummary;Cobertura"
 
 # solución completa
 dotnet test CampusMarket.slnx
