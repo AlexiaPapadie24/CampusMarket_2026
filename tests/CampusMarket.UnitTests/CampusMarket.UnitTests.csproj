@@ -5,9 +5,22 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+
+    <!-- Coverage: coverlet.msbuild collects when /p:CollectCoverage=true is passed. -->
+    <CollectCoverage>false</CollectCoverage>
+    <CoverletOutputFormat>cobertura</CoverletOutputFormat>
+    <CoverletOutput>./TestResults/coverage/coverage</CoverletOutput>
+    <Include>[CampusMarket.Api]*</Include>
+    <ExcludeByAttribute>ExcludeFromCodeCoverage,GeneratedCodeAttribute,CompilerGeneratedAttribute</ExcludeByAttribute>
+    <ExcludeByFile>**/obj/**/*.cs</ExcludeByFile>
+    <Exclude>[CampusMarket.Api]Program,[CampusMarket.Api]*Endpoint*,[CampusMarket.Api]*Module,[CampusMarket.Api]*Request,[CampusMarket.Api]CampusMarket.Api.Infrastructure.PersistenceServiceCollectionExtensions,[CampusMarket.Api]CampusMarket.Api.Infrastructure.Ef.*,[CampusMarket.Api]System.Text.RegularExpressions.Generated.*</Exclude>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="coverlet.msbuild" Version="10.1.0">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.13.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
@@ -15,6 +28,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\CampusMarket.Api\CampusMarket.Api.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Needed to unit-test ErrorHttpExtensions (IResult, DefaultHttpContext). -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
 </Project>

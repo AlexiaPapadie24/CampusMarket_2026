@@ -2,6 +2,7 @@ using CampusMarket.Api.Common;
 using CampusMarket.Api.Domain;
 using CampusMarket.Api.Features.Listings.CreateListing;
 using CampusMarket.Api.Infrastructure;
+using CampusMarket.UnitTests.Fakes;
 using Xunit;
 
 namespace CampusMarket.UnitTests.Features.Listings;
@@ -110,5 +111,56 @@ public class CreateListingHandlerTests
         Assert.Equal(200m, response.OriginalPrice);
         Assert.Equal(ListingStatus.Draft, response.Status);
         Assert.Equal(1, response.Version);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ReturnsMoneyError_WhenAskingPriceExceedsTheLimit()
+    {
+        var sellerId = await AddSellerAsync();
+
+        var result = await _handler.HandleAsync(Command(sellerId, askingPrice: 1_000_001m));
+
+        ResultAssert.Failed(result, ErrorType.Validation, "Money.TooLarge");
+    }
+
+    [Fact]
+    public async Task HandleAsync_ReturnsMoneyError_WhenOriginalPriceExceedsTheLimit()
+    {
+        var sellerId = await AddSellerAsync();
+        var command = new CreateListingCommand(
+            sellerId, "Laptop", Category.Laptops, Condition.Good,
+            OriginalPrice: 1_000_001m, AskingPrice: 10m, AgeInMonths: 1);
+
+        var result = await _handler.HandleAsync(command);
+
+        ResultAssert.Failed(result, ErrorType.Validation, "Money.TooLarge");
+    }
+
+    [Fact]
+    public async Task HandleAsync_ReturnsRepositoryError_WhenAddFails()
+    {
+        var sellerId = await AddSellerAsync();
+        var failing = new FailingListingRepository(_listings)
+        {
+            AddError = Error.Conflict("Listing.DuplicateId", "duplicate")
+        };
+        var handler = new CreateListingHandler(failing, _members, new InMemoryUnitOfWork());
+
+        var result = await handler.HandleAsync(Command(sellerId));
+
+        ResultAssert.Failed(result, ErrorType.Conflict, "Listing.DuplicateId");
+    }
+
+    [Fact]
+    public async Task HandleAsync_ReturnsSaveError_WhenUnitOfWorkFails()
+    {
+        var sellerId = await AddSellerAsync();
+        var handler = new CreateListingHandler(
+            _listings, _members,
+            new FailingUnitOfWork(Error.Conflict("Persistence.Conflict", "commit failed")));
+
+        var result = await handler.HandleAsync(Command(sellerId));
+
+        ResultAssert.Failed(result, ErrorType.Conflict, "Persistence.Conflict");
     }
 }

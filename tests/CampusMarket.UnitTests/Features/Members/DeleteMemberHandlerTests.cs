@@ -1,6 +1,7 @@
 using CampusMarket.Api.Common;
 using CampusMarket.Api.Features.Members.DeleteMember;
 using CampusMarket.Api.Infrastructure;
+using CampusMarket.UnitTests.Fakes;
 using Xunit;
 
 namespace CampusMarket.UnitTests.Features.Members;
@@ -51,5 +52,18 @@ public class DeleteMemberHandlerTests
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorType.NotFound, result.Error!.Type);
         Assert.Equal("Member.NotFound", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ReturnsNotFound_WhenDeleteLosesTheRace()
+    {
+        var member = TestData.NewMember();
+        await _members.AddAsync(member);
+        var failing = new FailingMemberRepository(_members) { DeleteReturnsFalse = true };
+        var handler = new DeleteMemberHandler(failing, new InMemoryUnitOfWork());
+
+        var result = await handler.HandleAsync(new DeleteMemberCommand(member.Id));
+
+        ResultAssert.Failed(result, ErrorType.NotFound, "Member.NotFound");
     }
 }

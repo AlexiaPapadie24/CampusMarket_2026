@@ -83,7 +83,7 @@ The suggestion is advisory only. The seller always sets the final price.
 | Error handling | `Result<T>` for expected errors; exceptions only for unexpected failures |
 | Time | `TimeProvider` for all clock-dependent logic |
 | Machine learning | ML.NET (`Microsoft.ML`, `Microsoft.ML.FastTree`) |
-| Testing | xUnit with hand-written fakes, `FakeTimeProvider`, `WebApplicationFactory` |
+| Testing | xUnit with hand-written fakes, `FixedTimeProvider`, `WebApplicationFactory` |
 | API testing | Postman collections |
 
 ---
@@ -283,7 +283,7 @@ When a handler finds a `Reserved` listing whose reservation is past `ExpiresAt`,
 1. Marks the reservation as `Expired`.
 2. Returns the listing to `Active`.
 
-This keeps the behaviour deterministic and fully testable with `FakeTimeProvider`.
+This keeps the behaviour deterministic and fully testable with `FixedTimeProvider`.
 
 ### Concurrency control (R8)
 
@@ -685,10 +685,16 @@ If the model does not outperform the baseline, this is reported as a result rath
 
 | Level | Scope | Tools |
 |-------|-------|-------|
-| **Unit** | Domain rules R1–R7; handlers with fake repositories; 48h expiry | xUnit, hand-written fakes, `FakeTimeProvider` |
+| **Unit** | Domain rules R1–R7; handlers with fake repositories; 48h expiry | xUnit, hand-written fakes, `FixedTimeProvider` |
 | **Integration** | Real SQLite database. **R8 concurrency test:** two `DbContext` instances reserve the same listing, and exactly one succeeds | xUnit, `WebApplicationFactory` |
 | **API** | Every endpoint: happy path and main error cases | Postman collection |
 | **AI** | Handlers tested with `FakePriceSuggester`; model quality measured by the Evaluate tool | xUnit, Evaluate tool |
+
+**Unit tests and coverage.** Run `dotnet test tests/CampusMarket.UnitTests/CampusMarket.UnitTests.csproj` to execute the suite.
+Add `/p:CollectCoverage=true` to that command to collect line and branch coverage in `tests/CampusMarket.UnitTests/TestResults/coverage/coverage.cobertura.xml`.
+Restore the report tool once with `dotnet tool restore`, then run `dotnet tool run reportgenerator -reports:tests/CampusMarket.UnitTests/TestResults/coverage/coverage.cobertura.xml -targetdir:tests/CampusMarket.UnitTests/TestResults/coverage/report -reporttypes:"Html;TextSummary;Cobertura"`.
+Open `tests/CampusMarket.UnitTests/TestResults/coverage/report/index.html` in a browser to inspect coverage per class.
+Every exclusion, with its justification, is listed in `docs/coverage/EXCLUSIONS.md`.
 
 ---
 

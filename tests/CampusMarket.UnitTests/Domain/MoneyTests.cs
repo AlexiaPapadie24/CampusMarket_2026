@@ -37,4 +37,8 @@ public class MoneyTests
     [Fact]
     public void Zero_EqualsCreatedZero()
         => Assert.Equal(Money.Zero, Money.Create(0m).Value);
+
+    [Fact]
+    public void ToString_FormatsWithTwoDecimals()
+        => Assert.Matches(@"^100[.,]50$", Money.Create(100.5m).Value.ToString());
 }
