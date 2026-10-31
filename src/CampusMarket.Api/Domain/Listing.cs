@@ -11,6 +11,10 @@ public sealed class Listing
 
     private readonly List<Reservation> _reservations = new();
 
+    // The in-memory provider is a singleton and shares each Listing instance between requests.
+    // Serialising state transitions makes R8 hold there too; EF Core keeps its Version token.
+    private readonly object _gate = new();
+
     public Guid Id { get; private set; }
     public Guid SellerId { get; private set; }
     public string Title { get; private set; } = default!;
@@ -26,11 +30,24 @@ public sealed class Listing
     public int Version { get; private set; }
 
     /// <summary>Read-only view; the collection can only change through the aggregate's methods.</summary>
-    public IReadOnlyList<Reservation> Reservations => _reservations.AsReadOnly();
+    public IReadOnlyList<Reservation> Reservations
+    {
+        get
+        {
+            lock (_gate)
+                return _reservations.ToList().AsReadOnly();
+        }
+    }
 
     /// <summary>The reservation currently holding the listing (Status = Active), if any.</summary>
-    public Reservation? CurrentReservation =>
-        _reservations.FirstOrDefault(r => r.Status == ReservationStatus.Active);
+    public Reservation? CurrentReservation
+    {
+        get
+        {
+            lock (_gate)
+                return _reservations.FirstOrDefault(r => r.Status == ReservationStatus.Active);
+        }
+    }
 
     private Listing() { } // EF Core
 
@@ -41,7 +58,7 @@ public sealed class Listing
         if (sellerId == Guid.Empty)
             return Result<Listing>.Failure(Error.Validation("Seller is required.", "Listing.SellerRequired"));
 
-        var validation = Validate(title, category, condition, askingPrice, ageInMonths);
+        var validation = Validate(title, category, condition, askingPrice, originalPrice, ageInMonths);
         if (!validation.IsSuccess)
             return Result<Listing>.Failure(validation.Error!);
 
@@ -65,32 +82,42 @@ public sealed class Listing
         string? title, Category category, Condition condition,
         Money askingPrice, Money originalPrice, int ageInMonths)
     {
-        var editable = EnsureEditable();
-        if (!editable.IsSuccess) return editable;
+        lock (_gate)
+        {
+            var editable = EnsureEditable();
+            if (!editable.IsSuccess) return editable;
 
-        var validation = Validate(title, category, condition, askingPrice, ageInMonths);
-        if (!validation.IsSuccess) return validation;
+            var validation = Validate(title, category, condition, askingPrice, originalPrice, ageInMonths);
+            if (!validation.IsSuccess) return validation;
 
-        Title = title!.Trim();
-        Category = category;
-        Condition = condition;
-        AskingPrice = askingPrice;
-        OriginalPrice = originalPrice;
-        AgeInMonths = ageInMonths;
-        Touch();
-        return Result.Success();
+            Title = title!.Trim();
+            Category = category;
+            Condition = condition;
+            AskingPrice = askingPrice;
+            OriginalPrice = originalPrice;
+            AgeInMonths = ageInMonths;
+            Touch();
+            return Result.Success();
+        }
     }
 
     /// <summary>A listing is editable (and deletable) while it is Draft or Active.</summary>
     public bool IsEditable => Status is ListingStatus.Draft or ListingStatus.Active;
 
     /// <summary>Shared state guard for Update and Delete.</summary>
-    public Result EnsureEditable() => IsEditable
-        ? Result.Success()
-        : Result.Failure(Error.Conflict("Listing.NotEditable", "A reserved or sold listing cannot be modified or deleted."));
+    public Result EnsureEditable()
+    {
+        lock (_gate)
+        {
+            return IsEditable
+                ? Result.Success()
+                : Result.Failure(Error.Conflict("Listing.NotEditable", "A reserved or sold listing cannot be modified or deleted."));
+        }
+    }
 
     private static Result Validate(
-        string? title, Category category, Condition condition, Money askingPrice, int ageInMonths)
+        string? title, Category category, Condition condition,
+        Money askingPrice, Money originalPrice, int ageInMonths)
     {
         var trimmed = title?.Trim();
 
@@ -103,6 +130,8 @@ public sealed class Listing
             return Result.Failure(Error.Validation("Condition is invalid.", "Listing.ConditionInvalid"));
         if (askingPrice.Amount <= 0)
             return Result.Failure(Error.Validation("Asking price must be greater than zero.", "Listing.AskingPriceInvalid"));
+        if (originalPrice.Amount <= 0)
+            return Result.Failure(Error.Validation("Original price must be greater than zero.", "Listing.OriginalPriceInvalid"));
         if (ageInMonths < 0 || ageInMonths > MaxAgeInMonths)
             return Result.Failure(Error.Validation(
                 $"Age must be between 0 and {MaxAgeInMonths} months.", "Listing.AgeInvalid"));
@@ -113,54 +142,99 @@ public sealed class Listing
     // R1
     public Result Publish()
     {
-        if (Status != ListingStatus.Draft)
-            return Result.Failure(Error.Validation("Only a draft listing can be published.", "Listing.NotDraft"));
+        lock (_gate)
+        {
+            if (Status != ListingStatus.Draft)
+                return Result.Failure(Error.Validation("Only a draft listing can be published.", "Listing.NotDraft"));
 
-        Status = ListingStatus.Active;
-        Touch();
-        return Result.Success();
+            Status = ListingStatus.Active;
+            Touch();
+            return Result.Success();
+        }
     }
 
     // R2, R3, R4 (R5 lives in the handler; R6 in Reservation.IsActive)
     public Result<Reservation> Reserve(Guid buyerId, DateTimeOffset now)
     {
-        if (Status == ListingStatus.Sold)
-            return Result<Reservation>.Failure(Error.Conflict("Listing.Sold", "The listing has already been sold."));
-        if (buyerId == SellerId)
-            return Result<Reservation>.Failure(Error.Validation("You cannot reserve your own listing.", "Reservation.OwnListing"));
-        if (Status != ListingStatus.Active)
-            return Result<Reservation>.Failure(Error.Conflict("Listing.NotAvailable", "The listing is not available for reservation."));
+        lock (_gate)
+        {
+            if (Status == ListingStatus.Sold)
+                return Result<Reservation>.Failure(Error.Conflict("Listing.Sold", "The listing has already been sold."));
+            if (buyerId == SellerId)
+                return Result<Reservation>.Failure(Error.Validation("You cannot reserve your own listing.", "Reservation.OwnListing"));
+            if (Status != ListingStatus.Active)
+                return Result<Reservation>.Failure(Error.Conflict("Listing.NotAvailable", "The listing is not available for reservation."));
 
-        var reservation = Reservation.Create(Id, buyerId, now);
-        _reservations.Add(reservation);
-        Status = ListingStatus.Reserved;
-        Touch();
-        return Result<Reservation>.Success(reservation);
+            var reservation = Reservation.Create(Id, buyerId, now);
+            _reservations.Add(reservation);
+            Status = ListingStatus.Reserved;
+            Touch();
+            return Result<Reservation>.Success(reservation);
+        }
     }
 
-    // Used on cancel and on lazy expiry: Reserved -> Active
-    public Result ReleaseReservation()
+    // Used on cancel: Reserved -> Active. The reservation is passed in because EF Core
+    // does not load the aggregate's private collection (see ListingConfiguration).
+    public Result CancelReservation(Reservation reservation)
     {
-        if (Status != ListingStatus.Reserved)
-            return Result.Failure(Error.Conflict("Listing.NotReserved", "The listing is not reserved."));
+        lock (_gate)
+        {
+            if (Status != ListingStatus.Reserved)
+                return Result.Failure(Error.Conflict("Listing.NotReserved", "The listing is not reserved."));
+            if (reservation.ListingId != Id)
+                return Result.Failure(Error.Conflict("Reservation.NotActive", "The reservation does not belong to this listing."));
 
-        Status = ListingStatus.Active;
-        Touch();
-        return Result.Success();
+            var cancelled = reservation.Cancel();
+            if (!cancelled.IsSuccess)
+                return cancelled;
+
+            Status = ListingStatus.Active;
+            Touch();
+            return Result.Success();
+        }
     }
 
-    // R7 (ownership check stays in the handler): Reserved -> Sold
-    public Result MarkSold(Money price)
+    // Used on lazy expiry: Reserved -> Active, but only once the hold is past ExpiresAt.
+    public Result ExpireReservation(Reservation reservation, DateTimeOffset now)
     {
-        if (Status != ListingStatus.Reserved)
-            return Result.Failure(Error.Conflict("Listing.NotReserved", "Only a reserved listing can be sold."));
-        if (price.Amount <= 0)
-            return Result.Failure(Error.Validation("Sold price must be greater than zero.", "Listing.SoldPriceInvalid"));
+        lock (_gate)
+        {
+            if (Status != ListingStatus.Reserved)
+                return Result.Failure(Error.Conflict("Listing.NotReserved", "The listing is not reserved."));
+            if (reservation.ListingId != Id)
+                return Result.Failure(Error.Conflict("Reservation.NotActive", "The reservation does not belong to this listing."));
 
-        Status = ListingStatus.Sold;
-        SoldPrice = price;
-        Touch();
-        return Result.Success();
+            var expired = reservation.Expire(now);
+            if (!expired.IsSuccess)
+                return expired;
+
+            Status = ListingStatus.Active;
+            Touch();
+            return Result.Success();
+        }
+    }
+
+    // R7 (ownership check stays in the handler): Reserved -> Sold, and the active reservation is completed.
+    public Result MarkSold(Reservation reservation, Money price)
+    {
+        lock (_gate)
+        {
+            if (Status != ListingStatus.Reserved)
+                return Result.Failure(Error.Conflict("Listing.NotReserved", "Only a reserved listing can be sold."));
+            if (price.Amount <= 0)
+                return Result.Failure(Error.Validation("Sold price must be greater than zero.", "Listing.SoldPriceInvalid"));
+            if (reservation.ListingId != Id)
+                return Result.Failure(Error.Conflict("Reservation.NotActive", "The reservation does not belong to this listing."));
+
+            var completed = reservation.Complete();
+            if (!completed.IsSuccess)
+                return completed;
+
+            Status = ListingStatus.Sold;
+            SoldPrice = price;
+            Touch();
+            return Result.Success();
+        }
     }
 
     private void Touch() => Version++;

@@ -123,6 +123,107 @@ public class ReserveListingHandlerTests
     }
 
     [Fact]
+    public async Task HandleAsync_ExpiresOldHoldEvenWhenTheBuyerReachesTheLimit()
+    {
+        var oldBuyer = await AddBuyerAsync("old@campus.edu");
+        var buyer = await AddBuyerAsync("busy@campus.edu");
+        var later = Now.AddHours(Reservation.LifetimeHours + 1);
+
+        for (var i = 0; i < 3; i++)
+            await AddReservedListingAsync(Guid.NewGuid(), buyer.Id, later);
+
+        var target = await AddReservedListingAsync(Guid.NewGuid(), oldBuyer.Id, Now);
+        var oldReservationId = target.CurrentReservation!.Id;
+
+        var result = await Handler(clock: new FixedTimeProvider(later))
+            .HandleAsync(new ReserveListingCommand(target.Id, buyer.Id));
+
+        ResultAssert.Failed(result, ErrorType.Validation, "Reservation.LimitReached");
+
+        var oldReservation = await _reservations.GetByIdAsync(oldReservationId);
+        Assert.Equal(ReservationStatus.Expired, oldReservation.Value.Status);
+
+        var storedListing = await _listings.GetByIdAsync(target.Id);
+        Assert.Equal(ListingStatus.Active, storedListing.Value.Status);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ReturnsRepositoryError_WhenExpireReservationRejectsTheHold()
+    {
+        var oldBuyer = await AddBuyerAsync("old@campus.edu");
+        var newBuyer = await AddBuyerAsync("new@campus.edu");
+        var listing = await AddReservedListingAsync(Guid.NewGuid(), oldBuyer.Id, Now);
+        var other = await AddReservedListingAsync(Guid.NewGuid(), oldBuyer.Id, Now);
+        var foreignReservation = other.CurrentReservation!;
+        var failing = new FailingReservationRepository(_reservations)
+        {
+            ActiveByListingOverride = foreignReservation
+        };
+
+        var result = await Handler(
+                clock: new FixedTimeProvider(Now.AddHours(Reservation.LifetimeHours + 1)),
+                reservations: failing)
+            .HandleAsync(new ReserveListingCommand(listing.Id, newBuyer.Id));
+
+        ResultAssert.Failed(result, ErrorType.Conflict, "Reservation.NotActive");
+    }
+
+    [Fact]
+    public async Task HandleAsync_ReturnsRepositoryError_WhenReservationCleanupUpdateFails()
+    {
+        var oldBuyer = await AddBuyerAsync("old@campus.edu");
+        var newBuyer = await AddBuyerAsync("new@campus.edu");
+        var listing = await AddReservedListingAsync(Guid.NewGuid(), oldBuyer.Id, Now);
+        var failing = new FailingReservationRepository(_reservations)
+        {
+            UpdateError = Error.Conflict("Reservation.ConcurrencyConflict", "stale")
+        };
+
+        var result = await Handler(
+                clock: new FixedTimeProvider(Now.AddHours(Reservation.LifetimeHours + 1)),
+                reservations: failing)
+            .HandleAsync(new ReserveListingCommand(listing.Id, newBuyer.Id));
+
+        ResultAssert.Failed(result, ErrorType.Conflict, "Reservation.ConcurrencyConflict");
+    }
+
+    [Fact]
+    public async Task HandleAsync_ReturnsRepositoryError_WhenListingCleanupUpdateFails()
+    {
+        var oldBuyer = await AddBuyerAsync("old@campus.edu");
+        var newBuyer = await AddBuyerAsync("new@campus.edu");
+        var listing = await AddReservedListingAsync(Guid.NewGuid(), oldBuyer.Id, Now);
+        var failing = new FailingListingRepository(_listings)
+        {
+            UpdateError = Error.Conflict("Listing.ConcurrencyConflict", "stale")
+        };
+
+        var result = await Handler(
+                clock: new FixedTimeProvider(Now.AddHours(Reservation.LifetimeHours + 1)),
+                listings: failing)
+            .HandleAsync(new ReserveListingCommand(listing.Id, newBuyer.Id));
+
+        ResultAssert.Failed(result, ErrorType.Conflict, "Listing.ConcurrencyConflict");
+    }
+
+    [Fact]
+    public async Task HandleAsync_ReturnsSaveError_WhenCleanupSaveFails()
+    {
+        var oldBuyer = await AddBuyerAsync("old@campus.edu");
+        var newBuyer = await AddBuyerAsync("new@campus.edu");
+        var listing = await AddReservedListingAsync(Guid.NewGuid(), oldBuyer.Id, Now);
+        var failing = new FailingUnitOfWork(
+            Error.Conflict("Persistence.Conflict", "cleanup failed"));
+
+        var result = await Handler(
+                clock: new FixedTimeProvider(Now.AddHours(Reservation.LifetimeHours + 1)),
+                unitOfWork: failing)
+            .HandleAsync(new ReserveListingCommand(listing.Id, newBuyer.Id));
+
+        ResultAssert.Failed(result, ErrorType.Conflict, "Persistence.Conflict");
+    }
+
+    [Fact]
     public async Task HandleAsync_ReturnsLimitReached_WhenBuyerAlreadyHoldsThreeActiveReservations()
     {
         var buyer = await AddBuyerAsync();

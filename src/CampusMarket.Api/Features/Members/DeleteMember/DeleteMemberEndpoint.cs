@@ -4,7 +4,7 @@ namespace CampusMarket.Api.Features.Members.DeleteMember;
 
 public static class DeleteMemberEndpoint
 {
-    // DELETE /api/members/{id}
+    // DELETE /api/v1/members/{id}
     public static RouteGroupBuilder MapDeleteMemberEndpoint(this RouteGroupBuilder group)
     {
         group.MapDelete("{id:guid}", async (

@@ -16,33 +16,35 @@ public sealed class UpdateMemberHandler
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<Result<Member>> HandleAsync(UpdateMemberCommand command, CancellationToken cancellationToken = default)
+    public async Task<Result<UpdateMemberResponse>> HandleAsync(UpdateMemberCommand command, CancellationToken cancellationToken = default)
     {
         var errors = UpdateMemberValidator.Validate(command);
         if (errors.Count > 0)
-            return Result<Member>.Failure(Error.Validation(string.Join(" ", errors)));
+            return Result<UpdateMemberResponse>.Failure(Error.Validation(string.Join(" ", errors)));
 
         var member = await _members.GetByIdAsync(command.MemberId, cancellationToken);
         if (!member.IsSuccess)
-            return member;
+            return Result<UpdateMemberResponse>.Failure(member.Error!);
 
         // Email must stay unique (case-insensitive) across members.
         var owner = await _members.GetByEmailAsync(command.Email, cancellationToken);
         if (owner.IsSuccess && owner.Value.Id != command.MemberId)
-            return Result<Member>.Failure(Error.Conflict(
+            return Result<UpdateMemberResponse>.Failure(Error.Conflict(
                 "Member.EmailExists",
                 $"Email '{command.Email}' is already registered."));
 
-        member.Value.Update(command.Name, command.Email);
+        var updatedMember = member.Value.Update(command.Name, command.Email);
+        if (!updatedMember.IsSuccess)
+            return Result<UpdateMemberResponse>.Failure(updatedMember.Error!);
 
         var updated = await _members.UpdateAsync(member.Value, cancellationToken);
         if (!updated.IsSuccess)
-            return Result<Member>.Failure(updated.Error!);
+            return Result<UpdateMemberResponse>.Failure(updated.Error!);
 
         var saved = await _unitOfWork.SaveChangesAsync(cancellationToken);
         if (!saved.IsSuccess)
-            return Result<Member>.Failure(saved.Error!);
+            return Result<UpdateMemberResponse>.Failure(saved.Error!);
 
-        return Result<Member>.Success(member.Value);
+        return Result<UpdateMemberResponse>.Success(UpdateMemberResponse.FromDomain(member.Value));
     }
 }

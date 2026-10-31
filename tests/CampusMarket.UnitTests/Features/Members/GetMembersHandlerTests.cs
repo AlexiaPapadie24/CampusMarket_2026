@@ -28,11 +28,11 @@ public class GetMembersHandlerTests
         Assert.Contains(result, member =>
             member.Id == ana.Id &&
             member.Name == ana.Name &&
-            member.Email.Value == ana.Email.Value);
+            member.Email == ana.Email.Value);
         Assert.Contains(result, member =>
             member.Id == bob.Id &&
             member.Name == bob.Name &&
-            member.Email.Value == bob.Email.Value);
+            member.Email == bob.Email.Value);
     }
 
     [Fact]

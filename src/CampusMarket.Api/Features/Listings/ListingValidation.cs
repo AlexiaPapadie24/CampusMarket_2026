@@ -4,11 +4,14 @@ namespace CampusMarket.Api.Features.Listings;
 
 /// <summary>
 /// Validation rules shared by CreateListing and UpdateListing, so both slices stay in sync.
+/// The limits and messages mirror the domain invariants in <see cref="Listing"/>: the validator
+/// only aggregates every problem at once, the domain remains the final authority.
 /// </summary>
 public static class ListingValidation
 {
-    public const int MaxTitleLength = 200;
-    public const int MaxAgeInMonths = 1200;
+    public const int MinTitleLength = Listing.MinTitleLength;
+    public const int MaxTitleLength = Listing.MaxTitleLength;
+    public const int MaxAgeInMonths = Listing.MaxAgeInMonths;
 
     public static IReadOnlyList<string> Validate(
         string? title,
@@ -19,28 +22,29 @@ public static class ListingValidation
         int ageInMonths)
     {
         var errors = new List<string>();
+        var trimmedTitle = title?.Trim();
 
-        if (string.IsNullOrWhiteSpace(title))
-            errors.Add("Title is required.");
-        else if (title.Trim().Length > MaxTitleLength)
-            errors.Add($"Title must be at most {MaxTitleLength} characters.");
+        if (string.IsNullOrEmpty(trimmedTitle) ||
+            trimmedTitle.Length < MinTitleLength ||
+            trimmedTitle.Length > MaxTitleLength)
+        {
+            errors.Add($"Title must be between {MinTitleLength} and {MaxTitleLength} characters.");
+        }
 
         if (!Enum.IsDefined(category))
-            errors.Add("Category is not valid.");
+            errors.Add("Category is invalid.");
 
         if (!Enum.IsDefined(condition))
-            errors.Add("Condition is not valid.");
+            errors.Add("Condition is invalid.");
 
-        if (askingPrice < 0)
-            errors.Add("AskingPrice cannot be negative.");
+        if (askingPrice <= 0)
+            errors.Add("Asking price must be greater than zero.");
 
         if (originalPrice <= 0)
-            errors.Add("OriginalPrice must be greater than zero.");
+            errors.Add("Original price must be greater than zero.");
 
-        if (ageInMonths < 0)
-            errors.Add("AgeInMonths cannot be negative.");
-        else if (ageInMonths > MaxAgeInMonths)
-            errors.Add($"AgeInMonths must be at most {MaxAgeInMonths}.");
+        if (ageInMonths < 0 || ageInMonths > MaxAgeInMonths)
+            errors.Add($"Age must be between 0 and {MaxAgeInMonths} months.");
 
         return errors;
     }

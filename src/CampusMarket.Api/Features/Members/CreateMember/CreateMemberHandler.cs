@@ -16,33 +16,33 @@ public sealed class CreateMemberHandler
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<Result<Member>> HandleAsync(CreateMemberCommand command, CancellationToken cancellationToken = default)
+    public async Task<Result<CreateMemberResponse>> HandleAsync(CreateMemberCommand command, CancellationToken cancellationToken = default)
     {
         var errors = CreateMemberValidator.Validate(command);
         if (errors.Count > 0)
-            return Result<Member>.Failure(Error.Validation(string.Join(" ", errors)));
+            return Result<CreateMemberResponse>.Failure(Error.Validation(string.Join(" ", errors)));
 
         // UC1 — email already registered → 409 Member.EmailExists.
         var existing = await _members.GetByEmailAsync(command.Email, cancellationToken);
         if (existing.IsSuccess)
-            return Result<Member>.Failure(Error.Conflict(
+            return Result<CreateMemberResponse>.Failure(Error.Conflict(
                 "Member.EmailExists",
                 $"Email '{command.Email}' is already registered."));
 
         var created = Member.Create(command.Name, command.Email);
         if (!created.IsSuccess)
-            return Result<Member>.Failure(created.Error!);
+            return Result<CreateMemberResponse>.Failure(created.Error!);
 
         var member = created.Value;
 
         var added = await _members.AddAsync(member, cancellationToken);
         if (!added.IsSuccess)
-            return Result<Member>.Failure(added.Error!);
+            return Result<CreateMemberResponse>.Failure(added.Error!);
 
         var saved = await _unitOfWork.SaveChangesAsync(cancellationToken);
         if (!saved.IsSuccess)
-            return Result<Member>.Failure(saved.Error!);
+            return Result<CreateMemberResponse>.Failure(saved.Error!);
 
-        return Result<Member>.Success(member);
+        return Result<CreateMemberResponse>.Success(CreateMemberResponse.FromDomain(member));
     }
 }

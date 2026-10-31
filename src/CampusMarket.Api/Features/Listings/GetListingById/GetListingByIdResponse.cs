@@ -2,7 +2,7 @@ using CampusMarket.Api.Domain;
 
 namespace CampusMarket.Api.Features.Listings.GetListingById;
 
-/// <summary>Body returned by GET /api/listings/{id} (200 OK).</summary>
+/// <summary>Body returned by GET /api/v1/listings/{id} (200 OK).</summary>
 public sealed record GetListingByIdResponse(
     Guid Id,
     Guid SellerId,

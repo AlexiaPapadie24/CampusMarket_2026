@@ -3,8 +3,8 @@
 **A second-hand marketplace for students**: textbooks, problem sets, laptops and lab equipment, with an AI module that suggests a fair asking price.
 
 > **Quick start**
-> 1. **Run the API:** `dotnet run --project src/CampusMarket.Api` (listens on `http://localhost:5080`, in-memory storage).
-> 2. **Import the Postman collections:** in Postman choose **Import** and select both files from the `postman/` folder.
+> 1. **Run the API:** `dotnet run --project src/CampusMarket.Api` (listens on `http://localhost:5080`, every route starts with `/api/v1`, in-memory storage by default).
+> 2. **Import the Postman collections:** in Postman choose **Import** and select the collection files from the `postman/` folder.
 > 3. **Run the requests** top to bottom in each folder, or use **Run collection** (details in [14. Running the Project](#14-running-the-project)).
 
 ---
@@ -35,7 +35,7 @@
 | **Păpădie Alexia** | Listing slices (CreateListing, PublishListing, GetListings, GetListingById), ConfirmSale, SuggestPrice integration (`IPriceSuggester`, fake, fallback, endpoint) |
 | **Alexa Ioana Ștefania** | Member and Reservation slices (CreateMember, ReserveListing, CancelReservation, GetMyReservations), 48h reservation expiry |
 | **Moșneguțu Laura** | Infrastructure (EF Core, Repository, Unit of Work, `Result<T>`), concurrency rule (R8) with its integration test |
-| **Mario Espejo** | ML model: synthetic dataset, baseline, Train and Evaluate tools, retraining on real sales |
+| **Mario Espejo** | Unit-testing skill, unit tests and coverage (coverlet + ReportGenerator); ML model: synthetic dataset, baseline, Train and Evaluate tools, retraining on real sales |
 
 Shared responsibilities apply to every member, for their own work:
 - unit tests and integration tests;
@@ -60,9 +60,12 @@ CampusMarket lets students sell and buy used study materials on campus.
 - Browse listings with category and price filters, with paging.
 - Reserve a listing. The reservation holds the item for **48 hours**.
 
+> **Implemented in this iteration:** members CRUD, listings CRUD and publish, and reservations with 48h expiry and R8.
+> **Planned:** cancel/confirm reservation, my reservations and the AI price suggestion (UC3, UC8–UC10).
+
 ### Hard rule
 
-When two buyers reserve the same listing at the same moment, **exactly one succeeds**. The other receives `409 Conflict`. Optimistic concurrency guarantees this.
+When two buyers reserve the same listing at the same moment, **exactly one succeeds**. The other receives `409 Conflict`. Optimistic concurrency (EF Core `Version` token) and serialised transitions in the aggregate (in-memory) guarantee this.
 
 ### AI module
 
@@ -79,11 +82,11 @@ The suggestion is advisory only. The seller always sets the final price.
 | Runtime / API | .NET 10, Minimal APIs |
 | Code organization | Vertical slices |
 | Application layer | CQRS with hand-written command and query handlers |
-| Persistence | Repository + Unit of Work behind interfaces. **Current iteration:** in-memory repositories (`ConcurrentDictionary<Guid, T>`, registered as Singleton), no EF Core, as required by the lab. **Planned:** EF Core + SQLite, as in the project brief, swapped in without changing any slice. |
+| Persistence | Repository + Unit of Work behind interfaces. **Implemented:** in-memory repositories (`ConcurrentDictionary<Guid, T>`, singleton, default for quick demos) and EF Core + SQLite (`Persistence:Provider=EfCore`). The SQLite provider enforces R8 with the `Listing.Version` concurrency token. |
 | Error handling | `Result<T>` for expected errors; exceptions only for unexpected failures |
 | Time | `TimeProvider` for all clock-dependent logic |
 | Machine learning | ML.NET (`Microsoft.ML`, `Microsoft.ML.FastTree`) |
-| Testing | xUnit with hand-written fakes, `FixedTimeProvider`, `WebApplicationFactory` |
+| Testing | xUnit with hand-written fakes, `FixedTimeProvider`, `WebApplicationFactory`, coverlet + ReportGenerator |
 | API testing | Postman collections |
 
 ---
@@ -130,8 +133,9 @@ classDiagram
         +int Version
         +Publish() Result
         +Reserve(buyerId, now) Result
-        +ReleaseReservation() Result
-        +MarkSold(price) Result
+        +CancelReservation(reservation) Result
+        +ExpireReservation(reservation, now) Result
+        +MarkSold(reservation, price) Result
     }
     class Reservation {
         +Guid Id
@@ -141,9 +145,9 @@ classDiagram
         +DateTimeOffset ExpiresAt
         +ReservationStatus Status
         +IsActive(now) bool
-        +Cancel() Result
-        +Complete() Result
-        +Expire() Result
+        +Cancel() Result «internal»
+        +Complete() Result «internal»
+        +Expire(now) Result «internal»
     }
     Member "1" --> "0..*" Listing : sells
     Member "1" --> "0..*" Reservation : holds
@@ -230,8 +234,8 @@ Both are `record`s with a private constructor and a static `Create()` that retur
 All entities have a `Guid Id`, private setters and a private parameterless constructor (for EF Core). State changes only through domain methods.
 
 - **Member**: `Create` / `Update` validate the name (required, max 100) and the email.
-- **Listing** (main aggregate): owns a protected `_reservations` list exposed as `IReadOnlyList<Reservation>`. It validates on `CreateDraft` / `Update` (title 3-100 chars, valid category and condition, asking price > 0, age 0-600 months) and exposes the lifecycle methods `Publish`, `Reserve`, `ReleaseReservation` and `MarkSold`. `Version` is incremented on every state change (optimistic concurrency token, R8).
-- **Reservation**: holds a listing for 48 hours. `Create` is `internal`, so reservations are only created through `Listing.Reserve(buyerId, now)`. `IsActive(now)` implements R6; `Cancel`, `Complete` and `Expire` are only allowed from `Active`.
+- **Listing** (main aggregate): owns a private `_reservations` list exposed as a read-only snapshot. It validates on `CreateDraft` / `Update` (title 3-100 chars, valid category and condition, asking price > 0, original price > 0, age 0-600 months) and exposes the lifecycle methods `Publish`, `Reserve`, `CancelReservation`, `ExpireReservation` and `MarkSold`. `Version` is incremented on every state change (optimistic concurrency token, R8). State transitions are serialised with an internal lock so the in-memory provider also honours R8.
+- **Reservation**: holds a listing for 48 hours. `Create` is `internal`, so reservations are only created through `Listing.Reserve(buyerId, now)`. `IsActive(now)` implements R6; `Cancel`, `Complete` and `Expire(now)` are `internal` and can only be called by `Listing`, so a reservation can never change state behind its aggregate. `Expire(now)` rejects a clock value before `ExpiresAt`.
 
 **Where each rule is enforced**
 
@@ -242,7 +246,7 @@ All entities have a `Guid Id`, private setters and a private parameterless const
 | R3 no reserving your own listing | `Listing.Reserve()` | 400 `Reservation.OwnListing` |
 | R4 a sold listing cannot be reserved | `Listing.Reserve()` | 409 `Listing.Sold` |
 | R5 max 3 active reservations per buyer | `ReserveListing` handler | 400 `Reservation.LimitReached` |
-| R6 reservation expires after 48h | `Reservation.IsActive(now)` | n/a |
+| R6 reservation expires after 48h | `Reservation.IsActive(now)` and `Listing.ExpireReservation(reservation, now)` | 409 `Reservation.NotExpired` if the clock is too early |
 | Edit/delete only Draft or Active | `Listing.EnsureEditable()` | 409 `Listing.NotEditable` |
 
 Expected failures are returned as `Result` / `Error` and never thrown. Time is passed in as a parameter (`now`, coming from `TimeProvider` in handlers), so expiry is fully testable. The domain rules are covered by unit tests in `tests/CampusMarket.UnitTests/Domain/`.
@@ -251,7 +255,8 @@ Expected failures are returned as `Result` / `Error` and never thrown. Time is p
 
 - Member emails are stored lowercase.
 - `Listing.Version` starts at 1.
-- R8 (409 on concurrent reservations) becomes effective once EF Core is in place; EF Core needs value conversions for `Email` and `Money`.
+- R8 is enforced by EF Core's `Version` concurrency token when `Persistence:Provider=EfCore`, and by the aggregate's internal lock with the default in-memory provider.
+- EF Core maps `Email` and `Money` through value converters; the private `_reservations` collection is not loaded as a navigation, so lifecycle methods receive the reservation explicitly.
 
 ---
 
@@ -264,9 +269,9 @@ Expected failures are returned as `Result` / `Error` and never thrown. Time is p
 | R3 | A seller cannot reserve their own listing | `Listing.Reserve()` | 400 `Reservation.OwnListing` |
 | R4 | A sold listing cannot be reserved | `Listing.Reserve()` | 409 `Listing.Sold` |
 | R5 | A buyer can hold at most **3** active reservations | `ReserveListing` handler | 400 `Reservation.LimitReached` |
-| R6 | A reservation expires **48h** after creation | `Reservation.IsActive(now)` via `TimeProvider` | — |
+| R6 | A reservation expires **48h** after creation | `Reservation.IsActive(now)` / `Listing.ExpireReservation(reservation, now)` via `TimeProvider` | 409 `Reservation.NotExpired` if forced too early |
 | R7 | Only the seller can confirm a sale, and only for a `Reserved` listing | `ConfirmSale` handler | 403 / 409 |
-| R8 | **Hard rule:** concurrent reservations of the same listing — only one succeeds | EF Core concurrency token on `Version` | 409 `Listing.ConcurrencyConflict` |
+| R8 | **Hard rule:** concurrent reservations of the same listing — only one succeeds | EF Core concurrency token on `Version` (SQLite) and serialised transitions in the aggregate (in-memory) | 409 `Listing.ConcurrencyConflict` / `Listing.NotAvailable` |
 
 ### Reservation expiry (R6)
 
@@ -283,7 +288,7 @@ When a handler finds a `Reserved` listing whose reservation is past `ExpiresAt`,
 1. Marks the reservation as `Expired`.
 2. Returns the listing to `Active`.
 
-This keeps the behaviour deterministic and fully testable with `FixedTimeProvider`.
+The cleanup is saved immediately, before the R5 buyer-limit check. That way an expired hold is released even when the buyer's new reservation is rejected. This keeps the behaviour deterministic and fully testable with `FixedTimeProvider`.
 
 ### Concurrency control (R8)
 
@@ -450,7 +455,7 @@ sequenceDiagram
     participant UoW as UnitOfWork
     participant DB as SQLite
 
-    Buyer->>EP: POST /api/listings/{id}/reservations
+    Buyer->>EP: POST /api/v1/listings/{id}/reservations
     EP->>H: ReserveListingCommand
     H->>UoW: get listing + buyer active reservations
     UoW->>DB: SELECT
@@ -474,9 +479,9 @@ sequenceDiagram
     participant DB as SQLite
 
     par Simultaneous requests
-        A->>API: POST /api/listings/42/reservations
+        A->>API: POST /api/v1/listings/42/reservations
     and
-        B->>API: POST /api/listings/42/reservations
+        B->>API: POST /api/v1/listings/42/reservations
     end
     API->>DB: read Listing 42 (Version = 3) for A
     API->>DB: read Listing 42 (Version = 3) for B
@@ -506,7 +511,7 @@ flowchart LR
     H --> T["TimeProvider"]
 ```
 
-Each slice owns its request, response, handler, validator and endpoint. Slices do not call each other; shared logic lives in the domain. Endpoints of one resource are registered through an endpoint group (`MapGroup`), for example `ListingsEndpoints` maps every route under `/api/listings`, and they return `TypedResults`.
+Each slice owns its request, response, handler, validator and endpoint. Slices do not call each other; shared logic lives in the domain. Endpoints of one resource are registered through an endpoint group (`MapGroup`), for example `ListingsEndpoints` maps every route under `/api/v1/listings`, and they return `TypedResults`.
 
 ### 7.2 AI module architecture
 
@@ -537,26 +542,24 @@ The implementation is selected from `appsettings.json`:
 ```
 CampusMarket/
 ├── src/
-│   ├── CampusMarket.Api/
-│   │   ├── Common/              Result<T>, Error, Result → HTTP mapping
-│   │   ├── Domain/              Member, Listing, Reservation, enums, ValueObjects (Email, Money), repository interfaces
-│   │   ├── Infrastructure/      in-memory repositories, UnitOfWork (EF Core + SQLite later)
-│   │   ├── Features/
-│   │   │   ├── Members/         CreateMember
-│   │   │   ├── Listings/        CreateListing, PublishListing, GetListings, GetListingById
-│   │   │   ├── Reservations/    ReserveListing, CancelReservation, ConfirmSale, GetMyReservations
-│   │   │   └── Pricing/         SuggestPrice, IPriceSuggester and implementations
-│   │   └── Program.cs
-│   ├── CampusMarket.Train/      console app: CSV → price-model.zip
-│   └── CampusMarket.Evaluate/   console app: metrics vs baseline
-├── data/
-│   └── synthetic-sales.csv      SYNTHETIC DATA
+│   └── CampusMarket.Api/
+│       ├── Common/              Result<T>, Error, ApiRoutes, Result → HTTP mapping
+│       ├── Domain/              Member, Listing, Reservation, enums, ValueObjects, repository interfaces
+│       ├── Infrastructure/      in-memory repositories + Ef/ (AppDbContext, repositories, UnitOfWork)
+│       ├── Features/
+│       │   ├── Members/         CreateMember, GetMembers, GetMemberById, UpdateMember, DeleteMember
+│       │   ├── Listings/        CreateListing, GetListings, GetListingById, UpdateListing, DeleteListing, PublishListing
+│       │   └── Reservations/    ReserveListing (CancelReservation, ConfirmSale, GetMyReservations planned)
+│       └── Program.cs
 ├── tests/
 │   ├── CampusMarket.UnitTests/
 │   └── CampusMarket.IntegrationTests/
 ├── postman/
 │   ├── CampusMarket.postman_collection.json
-│   └── CampusMarket.Listings.postman_collection.json
+│   ├── CampusMarket.Listings.postman_collection.json
+│   └── CampusMarket.EFCore-SQLite-Demo.postman_collection.json
+├── docs/coverage/EXCLUSIONS.md
+├── .claude/skills/             unit-testing, code-review, cqrs, efcore-sqlite-repositories, integration-testing
 └── README.md
 ```
 
@@ -564,18 +567,29 @@ CampusMarket/
 
 ## 8. API Specification
 
-| Method | Route | Slice | Success |
-|--------|-------|-------|---------|
-| `POST` | `/api/members` | CreateMember | 201 |
-| `POST` | `/api/listings` | CreateListing | 201 |
-| `POST` | `/api/listings/{id}/publish` | PublishListing | 200 |
-| `GET` | `/api/listings?category=&minPrice=&maxPrice=&page=&pageSize=` | GetListings | 200 |
-| `GET` | `/api/listings/{id}` | GetListingById | 200 |
-| `POST` | `/api/listings/{id}/reservations` | ReserveListing | 201 |
-| `POST` | `/api/reservations/{id}/cancel` | CancelReservation | 200 |
-| `POST` | `/api/listings/{id}/confirm-sale` | ConfirmSale | 200 |
-| `GET` | `/api/members/{id}/reservations` | GetMyReservations | 200 |
-| `POST` | `/api/listings/price-suggestion` | SuggestPrice (AI) | 200 |
+All public routes are versioned under `/api/v1`. The prefix is defined once in
+`src/CampusMarket.Api/Common/ApiRoutes.cs`, and `Created` responses point to the versioned location.
+
+| Method | Route | Slice | Success | Status |
+|--------|-------|-------|---------|--------|
+| `POST` | `/api/v1/members` | CreateMember | 201 | Implemented |
+| `GET` | `/api/v1/members` | GetMembers | 200 | Implemented |
+| `GET` | `/api/v1/members/{id}` | GetMemberById | 200 | Implemented |
+| `PUT` | `/api/v1/members/{id}` | UpdateMember | 200 | Implemented |
+| `DELETE` | `/api/v1/members/{id}` | DeleteMember | 204 | Implemented |
+| `POST` | `/api/v1/listings` | CreateListing | 201 | Implemented |
+| `GET` | `/api/v1/listings?category=&minPrice=&maxPrice=&page=&pageSize=` | GetListings | 200 | Implemented |
+| `GET` | `/api/v1/listings/{id}` | GetListingById | 200 | Implemented |
+| `PUT` | `/api/v1/listings/{id}` | UpdateListing | 200 | Implemented |
+| `DELETE` | `/api/v1/listings/{id}` | DeleteListing | 204 | Implemented |
+| `POST` | `/api/v1/listings/{id}/publish` | PublishListing | 200 | Implemented |
+| `POST` | `/api/v1/listings/{id}/reservations` | ReserveListing | 201 | Implemented |
+| `POST` | `/api/v1/reservations/{id}/cancel` | CancelReservation | 200 | Planned |
+| `POST` | `/api/v1/listings/{id}/confirm-sale` | ConfirmSale | 200 | Planned |
+| `GET` | `/api/v1/members/{id}/reservations` | GetMyReservations | 200 | Planned |
+| `POST` | `/api/v1/listings/price-suggestion` | SuggestPrice (AI) | 200 | Planned |
+
+`pageSize` is capped at 100; values below 1 fall back to the default of 20.
 
 ### Error mapping
 
@@ -586,12 +600,12 @@ CampusMarket/
 | Not found | 404 Not Found |
 | Conflict / concurrency | 409 Conflict |
 
-### Example — price suggestion
+### Example — price suggestion (planned)
 
 **Request**
 
 ```json
-POST /api/listings/price-suggestion
+POST /api/v1/listings/price-suggestion
 {
   "category": "Laptops",
   "condition": "Good",
@@ -614,6 +628,8 @@ POST /api/listings/price-suggestion
 ---
 
 ## 9. AI Module — SuggestPrice
+
+> **Status:** planned. The `SuggestPrice` slice and the ML.NET tools are not part of this iteration; the design below is the target.
 
 ### 9.1 Model
 
@@ -685,10 +701,10 @@ If the model does not outperform the baseline, this is reported as a result rath
 
 | Level | Scope | Tools |
 |-------|-------|-------|
-| **Unit** | Domain rules R1–R7; handlers with fake repositories; 48h expiry | xUnit, hand-written fakes, `FixedTimeProvider` |
-| **Integration** | Real SQLite database. **R8 concurrency test:** two `DbContext` instances reserve the same listing, and exactly one succeeds | xUnit, `WebApplicationFactory` |
-| **API** | Every endpoint: happy path and main error cases | Postman collection |
-| **AI** | Handlers tested with `FakePriceSuggester`; model quality measured by the Evaluate tool | xUnit, Evaluate tool |
+| **Unit** | Domain rules R1–R7; handlers with hand-written fake repositories; 48h expiry; validation and response mapping; in-memory R8 transition | xUnit, hand-written fakes, `FixedTimeProvider` |
+| **Integration** | Real SQLite through `WebApplicationFactory`: HTTP CRUD persistence, duplicate email, reservation flow, and **R8 concurrency** (two parallel reservations → exactly one `201` and one `409`) | xUnit, `WebApplicationFactory` |
+| **API** | Every implemented endpoint: happy path and main error cases | Postman collections |
+| **AI** | Planned; handlers will be tested with `FakePriceSuggester`, model quality by the Evaluate tool | xUnit, Evaluate tool |
 
 **Unit tests and coverage.** Run `dotnet test tests/CampusMarket.UnitTests/CampusMarket.UnitTests.csproj` to execute the suite.
 Add `/p:CollectCoverage=true` to that command to collect line and branch coverage in `tests/CampusMarket.UnitTests/TestResults/coverage/coverage.cobertura.xml`.
@@ -785,47 +801,6 @@ gantt
 
 **Prerequisites:** .NET 10 SDK and Postman.
 
-1. **Run the API.** From the repository root, run `dotnet run --project src/CampusMarket.Api`. The API listens on `http://localhost:5080` and uses in-memory storage, so data resets on every restart.
-2. **Import the Postman collections.** In Postman, choose **Import** and select all the collection files from the `postman/` folder (for example `CampusMarket.postman_collection.json` and `CampusMarket.Listings.postman_collection.json`). Each collection already sets `baseUrl` to `http://localhost:5080`.
+1. **Run the API.** From the repository root, run `dotnet run --project src/CampusMarket.Api`. The API listens on `http://localhost:5080`, and every route starts with `/api/v1`. The default provider is in-memory, so data resets on every restart; set `Persistence__Provider=EfCore` to use SQLite instead (for example `Persistence__Provider=EfCore dotnet run --project src/CampusMarket.Api`).
+2. **Import the Postman collections.** In Postman, choose **Import** and select all the collection files from the `postman/` folder (`CampusMarket.postman_collection.json`, `CampusMarket.Listings.postman_collection.json` and `CampusMarket.EFCore-SQLite-Demo.postman_collection.json`). Each collection already sets `baseUrl` to `http://localhost:5080`.
 3. **Run the requests.** With the API running, open a collection folder and send its requests from top to bottom, because the `Setup` requests create the data the later ones use. To run everything at once, right-click a collection, choose **Run collection** and press **Run**; every request has tests that report pass or fail.
-
-## Domain implementation
-
-The domain layer lives in `src/CampusMarket.Api/Domain/` and holds the business rules, independent of HTTP, persistence and AI.
-
-### Value objects (`Domain/ValueObjects/`)
-
-| Type | Rules |
-|---|---|
-| `Email` | trimmed and lowercased (so uniqueness is case-insensitive); required, max 254 characters, valid `x@y.z` format |
-| `Money` | not negative, max 1,000,000, rounded to 2 decimals (`decimal`, never `double`) |
-
-Both are `record`s with a private constructor and a static `Create()` that returns `Result<T>`, so an invalid instance cannot exist.
-
-### Entities
-
-All entities have a `Guid Id`, private setters and a private parameterless constructor (for EF Core). State changes only through domain methods.
-
-- **Member**: `Create` / `Update` validate the name (required, max 100) and the email.
-- **Listing** (main aggregate): owns a protected `_reservations` list exposed as `IReadOnlyList<Reservation>`. It validates on `CreateDraft` / `Update` (title 3-100 chars, valid category and condition, asking price > 0, age 0-600 months) and exposes the lifecycle methods `Publish`, `Reserve`, `ReleaseReservation` and `MarkSold`. `Version` is incremented on every state change (optimistic concurrency token, R8).
-- **Reservation**: holds a listing for 48 hours. `Create` is `internal`, so reservations are only created through `Listing.Reserve(buyerId, now)`. `IsActive(now)` implements R6; `Cancel`, `Complete` and `Expire` are only allowed from `Active`.
-
-### Where each rule is enforced
-
-| Rule | Enforced in | Response |
-|---|---|---|
-| R1 only a Draft can be published | `Listing.Publish()` | 400 `Listing.NotDraft` |
-| R2 only an Active listing can be reserved | `Listing.Reserve()` | 409 `Listing.NotAvailable` |
-| R3 no reserving your own listing | `Listing.Reserve()` | 400 `Reservation.OwnListing` |
-| R4 a sold listing cannot be reserved | `Listing.Reserve()` | 409 `Listing.Sold` |
-| R5 max 3 active reservations per buyer | `ReserveListing` handler | 400 `Reservation.LimitReached` |
-| R6 reservation expires after 48h | `Reservation.IsActive(now)` | n/a |
-| Edit/delete only Draft or Active | `Listing.EnsureEditable()` | 409 `Listing.NotEditable` |
-
-Expected failures are returned as `Result` / `Error` and never thrown. Time is passed in as a parameter (`now`, coming from `TimeProvider` in handlers), so expiry is fully testable.
-
-### Notes
-
-- Member emails are stored lowercase.
-- `Listing.Version` starts at 1.
-- R8 (409 on concurrent reservations) becomes effective once EF Core is in place; EF Core needs value conversions for `Email` and `Money`.

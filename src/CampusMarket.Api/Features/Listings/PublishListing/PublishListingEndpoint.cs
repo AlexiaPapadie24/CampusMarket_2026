@@ -6,7 +6,7 @@ namespace CampusMarket.Api.Features.Listings.PublishListing;
 
 public static class PublishListingEndpoint
 {
-    // POST /api/listings/{id}/publish
+    // POST /api/v1/listings/{id}/publish
     public static RouteGroupBuilder MapPublishListingEndpoint(this RouteGroupBuilder group)
     {
         group.MapPost("{id:guid}/publish", HandleAsync);

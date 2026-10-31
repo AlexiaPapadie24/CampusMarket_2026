@@ -72,7 +72,7 @@ public static class PersistenceServiceCollectionExtensions
     }
 
     // --------------------------------------------------------------------------
-    // In-memory persistence (temporary stand-in until EF Core + SQLite lands).
+    // In-memory persistence for quick demos and the default API configuration.
     // Everything is a singleton because the repositories hold in-process state.
     // --------------------------------------------------------------------------
     public static IServiceCollection AddInMemoryPersistence(this IServiceCollection services)

@@ -12,4 +12,9 @@
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.12" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Unit tests exercise the reservation transitions that only Listing is allowed to call. -->
+    <InternalsVisibleTo Include="CampusMarket.UnitTests" />
+  </ItemGroup>
+
 </Project>

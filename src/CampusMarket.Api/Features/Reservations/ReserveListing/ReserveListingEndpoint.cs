@@ -6,7 +6,7 @@ public static class ReserveListingEndpoint
 {
     public static IEndpointRouteBuilder MapReserveListingEndpoint(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/api/listings/{id:guid}/reservations", async (
+        app.MapPost(ApiRoutes.For("/listings/{id:guid}/reservations"), async (
             Guid id,
             ReserveListingRequest request,
             ReserveListingHandler handler,
@@ -16,7 +16,7 @@ public static class ReserveListingEndpoint
             var result = await handler.HandleAsync(command, cancellationToken);
 
             return result.ToHttpResult(reservation =>
-                Results.Created($"/api/reservations/{reservation.Id}", reservation));
+                Results.Created(ApiRoutes.For($"/reservations/{reservation.Id}"), reservation));
         });
 
         return app;

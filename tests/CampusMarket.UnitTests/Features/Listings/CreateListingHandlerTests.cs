@@ -83,7 +83,7 @@ public class CreateListingHandlerTests
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorType.Validation, result.Error!.Type);
-        Assert.Equal("Listing.AskingPriceInvalid", result.Error.Code);
+        Assert.Equal("Validation.Invalid", result.Error.Code);
     }
 
     [Fact]

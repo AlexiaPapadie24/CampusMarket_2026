@@ -23,6 +23,8 @@ Summary: 2 findings, 1 Critical, 1 Major, 0 Minor. Scope: 7 files (Result.cs, Me
 | 1 | `src/CampusMarket.Api/Domain/Listing.cs:142` | Critical | Domain invariants | `ReleaseReservation()` and `MarkSold()` change the listing status but never touch the `Reservation`, while `Reservation.Cancel/Complete/Expire` are public and never touch the listing. The pair "Reserved listing has exactly one Active reservation" can therefore break: calling `ReleaseReservation()` alone leaves an Active reservation on an Active listing, and a later `Reserve` then creates a second Active reservation. Also at `Listing.cs:153` and `Reservation.cs:32`. | Move the transitions into `Listing`: have `ReleaseReservation(...)` cancel or expire `CurrentReservation` and `MarkSold` complete it, and make the `Reservation` transition methods `internal`. |
 | 2 | `src/CampusMarket.Api/Domain/Reservation.cs:34` | Major | Domain invariants | `Expire()` takes no clock and never checks `ExpiresAt`, so a reservation that is still within its 48-hour hold can be marked Expired, which contradicts the R6 rule documented at line 29. | Change it to `Expire(DateTimeOffset now)` and return a Conflict error when `now < ExpiresAt`. |
 
+**Resolution (2026-10-31):** both findings are fixed on the current branch. `Listing.CancelReservation`, `ExpireReservation` and `MarkSold` now own the reservation transition, and `Reservation.Cancel` / `Complete` / `Expire(now)` are `internal`; `Expire(now)` rejects a clock before `ExpiresAt`. The reserve handler also persists the expired-hold cleanup before the R5 check.
+
 ---
 
 ## 2. Classmate's repository

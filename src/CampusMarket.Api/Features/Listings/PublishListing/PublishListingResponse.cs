@@ -2,7 +2,7 @@ using CampusMarket.Api.Domain;
 
 namespace CampusMarket.Api.Features.Listings.PublishListing;
 
-/// <summary>Body returned by POST /api/listings/{id}/publish (200 OK).</summary>
+/// <summary>Body returned by POST /api/v1/listings/{id}/publish (200 OK).</summary>
 public sealed record PublishListingResponse(
     Guid Id,
     Guid SellerId,

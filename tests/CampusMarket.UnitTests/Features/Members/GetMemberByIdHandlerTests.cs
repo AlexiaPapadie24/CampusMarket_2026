@@ -26,7 +26,7 @@ public class GetMemberByIdHandlerTests
         Assert.True(result.IsSuccess);
         Assert.Equal(member.Id, result.Value.Id);
         Assert.Equal(member.Name, result.Value.Name);
-        Assert.Equal(member.Email.Value, result.Value.Email.Value);
+        Assert.Equal(member.Email.Value, result.Value.Email);
     }
 
     [Fact]

@@ -7,6 +7,7 @@ namespace CampusMarket.UnitTests.Domain;
 public class ReservationTests
 {
     private static readonly DateTimeOffset Now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset AfterExpiry = Now.AddHours(Reservation.LifetimeHours);
 
     // Reservation.Create is internal: reservations come from Listing.Reserve.
     private static Reservation NewReservation()
@@ -19,7 +20,7 @@ public class ReservationTests
     {
         ReservationStatus.Cancelled => reservation.Cancel(),
         ReservationStatus.Completed => reservation.Complete(),
-        ReservationStatus.Expired => reservation.Expire(),
+        ReservationStatus.Expired => reservation.Expire(AfterExpiry),
         _ => throw new ArgumentOutOfRangeException(nameof(target), target, null)
     };
 
@@ -67,6 +68,17 @@ public class ReservationTests
     }
 
     // ---------- Transitions ----------
+
+    [Fact]
+    public void Expire_BeforeExpiry_FailsWithNotExpired_AndKeepsActive()
+    {
+        var reservation = NewReservation();
+
+        var result = reservation.Expire(Now.AddHours(Reservation.LifetimeHours - 1));
+
+        ResultAssert.Failed(result, ErrorType.Conflict, "Reservation.NotExpired");
+        Assert.Equal(ReservationStatus.Active, reservation.Status);
+    }
 
     [Theory]
     [InlineData(ReservationStatus.Cancelled)]

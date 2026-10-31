@@ -1,3 +1,4 @@
+using CampusMarket.Api.Common;
 using CampusMarket.Api.Features.Listings.CreateListing;
 using CampusMarket.Api.Features.Listings.DeleteListing;
 using CampusMarket.Api.Features.Listings.GetListingById;
@@ -9,20 +10,20 @@ namespace CampusMarket.Api.Features.Listings;
 
 /// <summary>
 /// Endpoint group for the Listings resource. Every route inside the group
-/// starts with /api/listings, so each slice only declares its relative route.
+/// starts with <see cref="ApiRoutes.Prefix"/>/listings, so each slice only declares its relative route.
 /// </summary>
 public static class ListingsEndpoints
 {
     public static IEndpointRouteBuilder MapListingsEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/listings");
+        var group = app.MapGroup(ApiRoutes.For("/listings"));
 
-        group.MapCreateListingEndpoint();   // POST   /api/listings
-        group.MapGetListingsEndpoint();     // GET    /api/listings
-        group.MapGetListingByIdEndpoint();  // GET    /api/listings/{id}
-        group.MapUpdateListingEndpoint();   // PUT    /api/listings/{id}
-        group.MapDeleteListingEndpoint();   // DELETE /api/listings/{id}
-        group.MapPublishListingEndpoint();  // POST   /api/listings/{id}/publish
+        group.MapCreateListingEndpoint();   // POST   /api/v1/listings
+        group.MapGetListingsEndpoint();     // GET    /api/v1/listings
+        group.MapGetListingByIdEndpoint();  // GET    /api/v1/listings/{id}
+        group.MapUpdateListingEndpoint();   // PUT    /api/v1/listings/{id}
+        group.MapDeleteListingEndpoint();   // DELETE /api/v1/listings/{id}
+        group.MapPublishListingEndpoint();  // POST   /api/v1/listings/{id}/publish
 
         return app;
     }

@@ -4,7 +4,7 @@ namespace CampusMarket.Api.Features.Members.UpdateMember;
 
 public static class UpdateMemberEndpoint
 {
-    // PUT /api/members/{id}
+    // PUT /api/v1/members/{id}
     public static RouteGroupBuilder MapUpdateMemberEndpoint(this RouteGroupBuilder group)
     {
         group.MapPut("{id:guid}", async (

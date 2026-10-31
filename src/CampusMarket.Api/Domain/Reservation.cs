@@ -33,11 +33,21 @@ public class Reservation
     public bool IsActive(DateTimeOffset now)
         => Status == ReservationStatus.Active && now < ExpiresAt;
 
-    public Result Cancel() => TransitionTo(ReservationStatus.Cancelled);
+    // Transitions are internal: only the Listing aggregate may change a reservation's state.
+    internal Result Cancel() => TransitionTo(ReservationStatus.Cancelled);
 
-    public Result Complete() => TransitionTo(ReservationStatus.Completed);
+    internal Result Complete() => TransitionTo(ReservationStatus.Completed);
 
-    public Result Expire() => TransitionTo(ReservationStatus.Expired);
+    internal Result Expire(DateTimeOffset now)
+    {
+        if (Status != ReservationStatus.Active)
+            return Result.Failure(Error.Conflict("Reservation.NotActive", "Only an active reservation can change state."));
+        if (now < ExpiresAt)
+            return Result.Failure(Error.Conflict("Reservation.NotExpired", "The reservation has not expired yet."));
+
+        Status = ReservationStatus.Expired;
+        return Result.Success();
+    }
 
     private Result TransitionTo(ReservationStatus target)
     {

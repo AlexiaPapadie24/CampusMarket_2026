@@ -2,7 +2,7 @@ using CampusMarket.Api.Domain;
 
 namespace CampusMarket.Api.Features.Listings.UpdateListing;
 
-/// <summary>Body returned by PUT /api/listings/{id} (200 OK).</summary>
+/// <summary>Body returned by PUT /api/v1/listings/{id} (200 OK).</summary>
 public sealed record UpdateListingResponse(
     Guid Id,
     Guid SellerId,
