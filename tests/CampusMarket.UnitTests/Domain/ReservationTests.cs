@@ -1,7 +1,7 @@
 using CampusMarket.Api.Common;
 using CampusMarket.Api.Domain;
+using FluentAssertions;
 using Xunit;
-
 namespace CampusMarket.UnitTests.Domain;
 
 public class ReservationTests
@@ -25,73 +25,73 @@ public class ReservationTests
     };
 
     [Fact]
-    public void NewReservation_IsActive_AndExpiresAfter48Hours()
+    public void Given_Reservation_When_Executing_Then_IsActiveAndExpiresAfter48Hours()
     {
         var reservation = NewReservation();
 
-        Assert.Equal(ReservationStatus.Active, reservation.Status);
-        Assert.Equal(Now, reservation.CreatedAt);
-        Assert.Equal(Now.AddHours(Reservation.LifetimeHours), reservation.ExpiresAt);
-        Assert.Equal(48, Reservation.LifetimeHours);
+        (reservation.Status).Should().Be(ReservationStatus.Active);
+        (reservation.CreatedAt).Should().Be(Now);
+        (reservation.ExpiresAt).Should().Be(Now.AddHours(Reservation.LifetimeHours));
+        (Reservation.LifetimeHours).Should().Be(48);
     }
 
     // ---------- R6 ----------
 
     [Fact]
-    public void IsActive_TrueUntilExpiry()
+    public void Given_Reservation_When_CheckingActivity_Then_TrueUntilExpiry()
     {
         var reservation = NewReservation();
 
-        Assert.True(reservation.IsActive(Now));
-        Assert.True(reservation.IsActive(Now.AddHours(47).AddMinutes(59)));
+        (reservation.IsActive(Now)).Should().BeTrue();
+        (reservation.IsActive(Now.AddHours(47).AddMinutes(59))).Should().BeTrue();
     }
 
     [Fact]
-    public void IsActive_FalseExactlyAtAndAfterExpiry()
+    public void Given_Reservation_When_CheckingActivity_Then_FalseExactlyAtAndAfterExpiry()
     {
         var reservation = NewReservation();
 
-        Assert.False(reservation.IsActive(Now.AddHours(48)));
-        Assert.False(reservation.IsActive(Now.AddHours(49)));
+        (reservation.IsActive(Now.AddHours(48))).Should().BeFalse();
+        (reservation.IsActive(Now.AddHours(49))).Should().BeFalse();
     }
 
     [Theory]
     [InlineData(ReservationStatus.Cancelled)]
     [InlineData(ReservationStatus.Completed)]
     [InlineData(ReservationStatus.Expired)]
-    public void IsActive_FalseOnceStatusIsNotActive_EvenBeforeExpiry(ReservationStatus target)
+    public void Given_Reservation_When_CheckingActivity_Then_FalseOnceStatusIsNotActiveEvenBeforeExpiry(ReservationStatus target)
     {
         var reservation = NewReservation();
         Apply(reservation, target);
 
-        Assert.False(reservation.IsActive(Now.AddHours(1)));
+        (reservation.IsActive(Now.AddHours(1))).Should().BeFalse();
     }
 
     // ---------- Transitions ----------
 
     [Fact]
-    public void Expire_BeforeExpiry_FailsWithNotExpired_AndKeepsActive()
+    public void Given_Reservation_When_Executing_Then_BeforeExpiryFailsWithNotExpiredAndKeepsActive()
     {
         var reservation = NewReservation();
 
         var result = reservation.Expire(Now.AddHours(Reservation.LifetimeHours - 1));
 
         ResultAssert.Failed(result, ErrorType.Conflict, "Reservation.NotExpired");
-        Assert.Equal(ReservationStatus.Active, reservation.Status);
+        (reservation.Status).Should().Be(ReservationStatus.Active);
     }
 
     [Theory]
     [InlineData(ReservationStatus.Cancelled)]
     [InlineData(ReservationStatus.Completed)]
     [InlineData(ReservationStatus.Expired)]
-    public void ActiveReservation_CanMoveToEachFinalStatus(ReservationStatus target)
+    public void Given_Reservation_When_TransitioningReservation_Then_CanMoveToEachFinalStatus(ReservationStatus target)
     {
         var reservation = NewReservation();
 
         var result = Apply(reservation, target);
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(target, reservation.Status);
+        (result.IsSuccess).Should().BeTrue();
+        (reservation.Status).Should().Be(target);
     }
 
     [Theory]
@@ -102,7 +102,7 @@ public class ReservationTests
     [InlineData(ReservationStatus.Completed, ReservationStatus.Expired)]
     [InlineData(ReservationStatus.Expired, ReservationStatus.Cancelled)]
     [InlineData(ReservationStatus.Expired, ReservationStatus.Completed)]
-    public void NonActiveReservation_CannotChangeAgain(ReservationStatus first, ReservationStatus second)
+    public void Given_Reservation_When_TransitioningReservation_Then_CannotChangeAgain(ReservationStatus first, ReservationStatus second)
     {
         var reservation = NewReservation();
         Apply(reservation, first);
@@ -110,6 +110,6 @@ public class ReservationTests
         var result = Apply(reservation, second);
 
         ResultAssert.Failed(result, ErrorType.Conflict, "Reservation.NotActive");
-        Assert.Equal(first, reservation.Status);
+        (reservation.Status).Should().Be(first);
     }
 }

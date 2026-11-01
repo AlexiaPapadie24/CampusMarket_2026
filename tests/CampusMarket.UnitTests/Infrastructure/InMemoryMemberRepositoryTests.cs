@@ -1,13 +1,13 @@
 using CampusMarket.Api.Common;
 using CampusMarket.Api.Infrastructure;
+using FluentAssertions;
 using Xunit;
-
 namespace CampusMarket.UnitTests.Infrastructure;
 
 public class InMemoryMemberRepositoryTests
 {
     [Fact]
-    public async Task AddAsync_RejectsDuplicateId()
+    public async Task Given_InMemoryMember_When_Adding_Then_RejectsDuplicateId()
     {
         var repository = new InMemoryMemberRepository();
         var member = TestData.NewMember("Ana", "ana@campus.edu");
@@ -18,25 +18,25 @@ public class InMemoryMemberRepositoryTests
 
         var result = await repository.AddAsync(duplicate);
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal("Member.DuplicateId", result.Error!.Code);
+        (result.IsSuccess).Should().BeFalse();
+        (result.Error!.Code).Should().Be("Member.DuplicateId");
     }
 
     [Fact]
-    public async Task AddAsync_RejectsDuplicateEmail_CaseInsensitive()
+    public async Task Given_InMemoryMember_When_Adding_Then_RejectsDuplicateEmailCaseInsensitive()
     {
         var repository = new InMemoryMemberRepository();
         await repository.AddAsync(TestData.NewMember("Ana", "ana@campus.edu"));
 
         var result = await repository.AddAsync(TestData.NewMember("Ana clone", "ANA@CAMPUS.EDU"));
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(ErrorType.Conflict, result.Error!.Type);
-        Assert.Equal("Member.EmailExists", result.Error.Code);
+        (result.IsSuccess).Should().BeFalse();
+        (result.Error!.Type).Should().Be(ErrorType.Conflict);
+        (result.Error.Code).Should().Be("Member.EmailExists");
     }
 
     [Fact]
-    public async Task GetByEmailAsync_IsCaseInsensitive()
+    public async Task Given_InMemoryMember_When_Executing_Then_IsCaseInsensitive()
     {
         var repository = new InMemoryMemberRepository();
         var member = TestData.NewMember("Ana", "ana@campus.edu");
@@ -44,12 +44,12 @@ public class InMemoryMemberRepositoryTests
 
         var result = await repository.GetByEmailAsync("ANA@CAMPUS.EDU");
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(member.Id, result.Value.Id);
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.Id).Should().Be(member.Id);
     }
 
     [Fact]
-    public async Task UpdateAsync_RejectsEmailOwnedByAnotherMember()
+    public async Task Given_InMemoryMember_When_Updating_Then_RejectsEmailOwnedByAnotherMember()
     {
         var repository = new InMemoryMemberRepository();
         var ana = TestData.NewMember("Ana", "ana@campus.edu");
@@ -60,12 +60,12 @@ public class InMemoryMemberRepositoryTests
         ana.Update(ana.Name, "bob@campus.edu");
         var result = await repository.UpdateAsync(ana);
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal("Member.EmailExists", result.Error!.Code);
+        (result.IsSuccess).Should().BeFalse();
+        (result.Error!.Code).Should().Be("Member.EmailExists");
     }
 
     [Fact]
-    public async Task UpdateAsync_AllowsKeepingOwnEmail()
+    public async Task Given_InMemoryMember_When_Updating_Then_AllowsKeepingOwnEmail()
     {
         var repository = new InMemoryMemberRepository();
         var ana = TestData.NewMember("Ana", "ana@campus.edu");
@@ -74,24 +74,24 @@ public class InMemoryMemberRepositoryTests
         ana.Update(ana.Name, "ANA@campus.edu");
         var result = await repository.UpdateAsync(ana);
 
-        Assert.True(result.IsSuccess);
+        (result.IsSuccess).Should().BeTrue();
     }
 
     [Fact]
-    public async Task UpdateAsync_FailsCleanly_WhenIdDoesNotExist()
+    public async Task Given_InMemoryMember_When_Updating_Then_FailsCleanlyWhenIdDoesNotExist()
     {
         var repository = new InMemoryMemberRepository();
         var member = TestData.NewMember();
 
         var result = await repository.UpdateAsync(member);
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(ErrorType.NotFound, result.Error!.Type);
-        Assert.Equal("Member.NotFound", result.Error.Code);
+        (result.IsSuccess).Should().BeFalse();
+        (result.Error!.Type).Should().Be(ErrorType.NotFound);
+        (result.Error.Code).Should().Be("Member.NotFound");
     }
 
     [Fact]
-    public async Task GetAllAsync_ReturnsSnapshot_NotLiveCollection()
+    public async Task Given_InMemoryMember_When_GettingAll_Then_ReturnsSnapshotNotLiveCollection()
     {
         var repository = new InMemoryMemberRepository();
         await repository.AddAsync(TestData.NewMember("Ana", "ana@campus.edu"));
@@ -100,11 +100,11 @@ public class InMemoryMemberRepositoryTests
         var snapshot = await repository.GetAllAsync();
         await repository.AddAsync(TestData.NewMember("Eve", "eve@campus.edu"));
 
-        Assert.Equal(2, snapshot.Count);
+        (snapshot.Count).Should().Be(2);
     }
 
     [Fact]
-    public async Task ConcurrentAddAndDelete_DoesNotThrow()
+    public async Task Given_InMemoryMember_When_Executing_Then_DoesNotThrow()
     {
         var repository = new InMemoryMemberRepository();
         var members = Enumerable.Range(0, 500)
@@ -117,6 +117,6 @@ public class InMemoryMemberRepositoryTests
 
         var exception = await Record.ExceptionAsync(() => Task.WhenAll(mixed));
 
-        Assert.Null(exception);
+        (exception).Should().BeNull();
     }
 }

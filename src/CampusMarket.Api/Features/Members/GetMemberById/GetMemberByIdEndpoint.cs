@@ -1,22 +1,36 @@
 using CampusMarket.Api.Common;
+using CampusMarket.Api.Common.Cqrs;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace CampusMarket.Api.Features.Members.GetMemberById;
 
 public static class GetMemberByIdEndpoint
 {
-    public static IEndpointRouteBuilder MapGetMemberByIdEndpoint(this IEndpointRouteBuilder app)
+    // GET /api/v1/members/{id}
+    public static RouteGroupBuilder MapGetMemberByIdEndpoint(this RouteGroupBuilder group)
     {
-        app.MapGet("/{id:guid}", async (
+        group.MapGet("{id:guid}", HandleAsync);
+        return group;
+    }
+
+    private static async Task<Results<Ok<GetMemberByIdResponse>, NotFound<ErrorPayload>, BadRequest<ErrorPayload>>>
+        HandleAsync(
             Guid id,
-            GetMemberByIdHandler handler,
-            CancellationToken cancellationToken) =>
+            IQueryHandler<GetMemberByIdQuery, GetMemberByIdResponse> handler,
+            CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(new GetMemberByIdQuery(id), cancellationToken);
+
+        if (result.IsSuccess)
+            return TypedResults.Ok(result.Value);
+
+        var error = result.Error!;
+        var payload = new ErrorPayload(error.Code, error.Message);
+
+        return error.Type switch
         {
-            var query = new GetMemberByIdQuery(id);
-            var result = await handler.HandleAsync(query, cancellationToken);
-
-            return result.ToHttpResult();
-        });
-
-        return app;
+            ErrorType.NotFound => TypedResults.NotFound(payload),
+            _ => TypedResults.BadRequest(payload)
+        };
     }
 }

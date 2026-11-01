@@ -4,8 +4,8 @@ using CampusMarket.Api.Domain.Listings;
 using CampusMarket.Api.Features.Listings.PublishListing;
 using CampusMarket.Api.Infrastructure;
 using CampusMarket.UnitTests.Fakes;
+using FluentAssertions;
 using Xunit;
-
 namespace CampusMarket.UnitTests.Features.Listings;
 
 public class PublishListingHandlerTests
@@ -16,7 +16,7 @@ public class PublishListingHandlerTests
         => new(listings ?? _listings, unitOfWork ?? new InMemoryUnitOfWork());
 
     [Fact]
-    public async Task HandleAsync_PublishesDraftAndIncrementsVersion()
+    public async Task Given_PublishListing_When_Handling_Then_PublishesDraftAndIncrementsVersion()
     {
         var sellerId = Guid.NewGuid();
         var listing = TestData.Draft(sellerId);
@@ -24,20 +24,20 @@ public class PublishListingHandlerTests
 
         var result = await Handler().HandleAsync(new PublishListingCommand(listing.Id, sellerId));
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(listing.Id, result.Value.Id);
-        Assert.Equal(sellerId, result.Value.SellerId);
-        Assert.Equal(ListingStatus.Active, result.Value.Status);
-        Assert.Equal(2, result.Value.Version);
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.Id).Should().Be(listing.Id);
+        (result.Value.SellerId).Should().Be(sellerId);
+        (result.Value.Status).Should().Be(ListingStatus.Active);
+        (result.Value.Version).Should().Be(2);
 
         var stored = await _listings.GetByIdAsync(listing.Id);
-        Assert.True(stored.IsSuccess);
-        Assert.Equal(ListingStatus.Active, stored.Value.Status);
-        Assert.Equal(2, stored.Value.Version);
+        (stored.IsSuccess).Should().BeTrue();
+        (stored.Value.Status).Should().Be(ListingStatus.Active);
+        (stored.Value.Version).Should().Be(2);
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsNotFound_WhenListingDoesNotExist()
+    public async Task Given_PublishListing_When_Handling_Then_ReturnsNotFoundWhenListingDoesNotExist()
     {
         var result = await Handler().HandleAsync(
             new PublishListingCommand(Guid.NewGuid(), Guid.NewGuid()));
@@ -46,7 +46,7 @@ public class PublishListingHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsForbidden_WhenCallerIsNotTheSeller()
+    public async Task Given_PublishListing_When_Handling_Then_ReturnsForbiddenWhenCallerIsNotTheSeller()
     {
         var listing = TestData.Draft(Guid.NewGuid());
         await _listings.AddAsync(listing);
@@ -57,11 +57,11 @@ public class PublishListingHandlerTests
         ResultAssert.Failed(result, ErrorType.Forbidden, "Listing.NotOwner");
 
         var stored = await _listings.GetByIdAsync(listing.Id);
-        Assert.Equal(ListingStatus.Draft, stored.Value.Status);
+        (stored.Value.Status).Should().Be(ListingStatus.Draft);
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsNotDraft_WhenListingIsAlreadyActive()
+    public async Task Given_PublishListing_When_Handling_Then_ReturnsNotDraftWhenListingIsAlreadyActive()
     {
         var sellerId = Guid.NewGuid();
         var listing = TestData.InStatus(sellerId, ListingStatus.Active);
@@ -73,7 +73,7 @@ public class PublishListingHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsRepositoryError_WhenUpdateFails()
+    public async Task Given_PublishListing_When_Handling_Then_ReturnsRepositoryErrorWhenUpdateFails()
     {
         var sellerId = Guid.NewGuid();
         var listing = TestData.Draft(sellerId);
@@ -90,7 +90,7 @@ public class PublishListingHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsSaveError_WhenUnitOfWorkFails()
+    public async Task Given_PublishListing_When_Handling_Then_ReturnsSaveErrorWhenUnitOfWorkFails()
     {
         var sellerId = Guid.NewGuid();
         var listing = TestData.Draft(sellerId);
@@ -105,22 +105,22 @@ public class PublishListingHandlerTests
     }
 
     [Fact]
-    public void Response_MapsListingFieldsIncludingSoldPrice()
+    public void Given_PublishListing_When_MappingResponse_Then_MapsListingFieldsIncludingSoldPrice()
     {
         var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Sold);
 
         var response = PublishListingResponse.FromDomain(listing);
 
-        Assert.Equal(listing.Id, response.Id);
-        Assert.Equal(listing.SellerId, response.SellerId);
-        Assert.Equal(listing.Title, response.Title);
-        Assert.Equal(listing.Category, response.Category);
-        Assert.Equal(listing.Condition, response.Condition);
-        Assert.Equal(listing.AskingPrice.Amount, response.AskingPrice);
-        Assert.Equal(listing.OriginalPrice.Amount, response.OriginalPrice);
-        Assert.Equal(listing.AgeInMonths, response.AgeInMonths);
-        Assert.Equal(ListingStatus.Sold, response.Status);
-        Assert.Equal(listing.AskingPrice.Amount, response.SoldPrice);
-        Assert.Equal(listing.Version, response.Version);
+        (response.Id).Should().Be(listing.Id);
+        (response.SellerId).Should().Be(listing.SellerId);
+        (response.Title).Should().Be(listing.Title);
+        (response.Category).Should().Be(listing.Category);
+        (response.Condition).Should().Be(listing.Condition);
+        (response.AskingPrice).Should().Be(listing.AskingPrice.Amount);
+        (response.OriginalPrice).Should().Be(listing.OriginalPrice.Amount);
+        (response.AgeInMonths).Should().Be(listing.AgeInMonths);
+        (response.Status).Should().Be(ListingStatus.Sold);
+        (response.SoldPrice).Should().Be(listing.AskingPrice.Amount);
+        (response.Version).Should().Be(listing.Version);
     }
 }

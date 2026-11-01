@@ -2,11 +2,12 @@ using CampusMarket.Api.Common;
 using CampusMarket.Api.Features.Members.CreateMember;
 using CampusMarket.Api.Infrastructure;
 using CampusMarket.UnitTests.Fakes;
+using FluentAssertions;
 using Xunit;
 
 namespace CampusMarket.UnitTests.Features.Members;
 
-public class CreateMemberHandlerTests
+public sealed class CreateMemberHandlerTests
 {
     private readonly InMemoryMemberRepository _members = new();
     private readonly CreateMemberHandler _handler;
@@ -17,68 +18,92 @@ public class CreateMemberHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_CreatesMember()
+    public async Task Given_ValidMemberData_When_CreatingMember_Then_CreatesAndPersistsMember()
     {
-        var result = await _handler.HandleAsync(
-            new CreateMemberCommand("Ana Gomez", "ana@campus.edu"));
+        // Arrange
+        var command = new CreateMemberCommand("Ana Gomez", "ana@campus.edu");
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal("Ana Gomez", result.Value.Name);
-        Assert.Equal("ana@campus.edu", result.Value.Email);
+        // Act
+        var result = await _handler.HandleAsync(command);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Name.Should().Be("Ana Gomez");
+        result.Value.Email.Should().Be("ana@campus.edu");
 
         var stored = await _members.GetByIdAsync(result.Value.Id);
-        Assert.True(stored.IsSuccess);
-        Assert.Equal(result.Value.Id, stored.Value.Id);
+        stored.IsSuccess.Should().BeTrue();
+        stored.Value.Id.Should().Be(result.Value.Id);
     }
 
     [Theory]
     [InlineData("", "valid@campus.edu")]
     [InlineData("Ana", "not-an-email")]
-    public async Task HandleAsync_ReturnsValidationError_WhenInputIsInvalid(string name, string email)
+    public async Task Given_InvalidInput_When_CreatingMember_Then_ReturnsValidationError(string name, string email)
     {
-        var result = await _handler.HandleAsync(new CreateMemberCommand(name, email));
+        // Arrange
+        var command = new CreateMemberCommand(name, email);
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(ErrorType.Validation, result.Error!.Type);
-        Assert.Equal("Validation.Invalid", result.Error.Code);
+        // Act
+        var result = await _handler.HandleAsync(command);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Type.Should().Be(ErrorType.Validation);
+        result.Error.Code.Should().Be("Validation.Invalid");
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsConflict_WhenEmailAlreadyExists()
+    public async Task Given_ExistingEmail_When_CreatingMember_Then_ReturnsConflict()
     {
+        // Arrange
         await _members.AddAsync(TestData.NewMember("Ana", "ana@campus.edu"));
+        var command = new CreateMemberCommand("Ana Clone", "ANA@CAMPUS.EDU");
 
-        var result = await _handler.HandleAsync(
-            new CreateMemberCommand("Ana Clone", "ANA@CAMPUS.EDU"));
+        // Act
+        var result = await _handler.HandleAsync(command);
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(ErrorType.Conflict, result.Error!.Type);
-        Assert.Equal("Member.EmailExists", result.Error.Code);
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Type.Should().Be(ErrorType.Conflict);
+        result.Error.Code.Should().Be("Member.EmailExists");
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsRepositoryError_WhenAddFails()
+    public async Task Given_FailingRepository_When_CreatingMember_Then_ReturnsRepositoryError()
     {
+        // Arrange
         var failing = new FailingMemberRepository(_members)
         {
             AddError = Error.Conflict("Member.DuplicateId", "duplicate")
         };
         var handler = new CreateMemberHandler(failing, new InMemoryUnitOfWork());
+        var command = new CreateMemberCommand("Ana", "ana@campus.edu");
 
-        var result = await handler.HandleAsync(new CreateMemberCommand("Ana", "ana@campus.edu"));
+        // Act
+        var result = await handler.HandleAsync(command);
 
-        ResultAssert.Failed(result, ErrorType.Conflict, "Member.DuplicateId");
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Type.Should().Be(ErrorType.Conflict);
+        result.Error.Code.Should().Be("Member.DuplicateId");
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsSaveError_WhenUnitOfWorkFails()
+    public async Task Given_FailingUnitOfWork_When_CreatingMember_Then_ReturnsSaveError()
     {
+        // Arrange
         var handler = new CreateMemberHandler(
             _members,
             new FailingUnitOfWork(Error.Conflict("Persistence.Conflict", "commit failed")));
+        var command = new CreateMemberCommand("Ana", "ana@campus.edu");
 
-        var result = await handler.HandleAsync(new CreateMemberCommand("Ana", "ana@campus.edu"));
+        // Act
+        var result = await handler.HandleAsync(command);
 
-        ResultAssert.Failed(result, ErrorType.Conflict, "Persistence.Conflict");
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Type.Should().Be(ErrorType.Conflict);
+        result.Error.Code.Should().Be("Persistence.Conflict");
     }
 }

@@ -1,14 +1,14 @@
 using CampusMarket.Api.Common;
 using CampusMarket.Api.Domain;
 using CampusMarket.Api.Infrastructure;
+using FluentAssertions;
 using Xunit;
-
 namespace CampusMarket.UnitTests.Infrastructure;
 
 public class InMemoryListingRepositoryTests
 {
     [Fact]
-    public async Task AddAsync_RejectsDuplicateId_AndNeverOverwrites()
+    public async Task Given_InMemoryListing_When_Adding_Then_RejectsDuplicateIdAndNeverOverwrites()
     {
         var repository = new InMemoryListingRepository();
         var sellerId = Guid.NewGuid();
@@ -20,27 +20,27 @@ public class InMemoryListingRepositoryTests
 
         var result = await repository.AddAsync(duplicate);
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(ErrorType.Conflict, result.Error!.Type);
-        Assert.Equal("Listing.DuplicateId", result.Error.Code);
+        (result.IsSuccess).Should().BeFalse();
+        (result.Error!.Type).Should().Be(ErrorType.Conflict);
+        (result.Error.Code).Should().Be("Listing.DuplicateId");
 
         var stored = await repository.GetByIdAsync(listing.Id);
-        Assert.Equal("Original", stored.Value.Title);
+        (stored.Value.Title).Should().Be("Original");
     }
 
     [Fact]
-    public async Task GetByIdAsync_ReturnsNotFound_WhenMissing()
+    public async Task Given_InMemoryListing_When_GettingById_Then_ReturnsNotFoundWhenMissing()
     {
         var repository = new InMemoryListingRepository();
 
         var result = await repository.GetByIdAsync(Guid.NewGuid());
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal("Listing.NotFound", result.Error!.Code);
+        (result.IsSuccess).Should().BeFalse();
+        (result.Error!.Code).Should().Be("Listing.NotFound");
     }
 
     [Fact]
-    public async Task GetAllAsync_ReturnsSnapshot_NotLiveCollection()
+    public async Task Given_InMemoryListing_When_GettingAll_Then_ReturnsSnapshotNotLiveCollection()
     {
         var repository = new InMemoryListingRepository();
         var sellerId = Guid.NewGuid();
@@ -50,36 +50,36 @@ public class InMemoryListingRepositoryTests
         var snapshot = await repository.GetAllAsync();
         await repository.AddAsync(TestData.Draft(sellerId, "Third"));
 
-        Assert.Equal(2, snapshot.Count);
-        Assert.Equal(3, (await repository.GetAllAsync()).Count);
+        (snapshot.Count).Should().Be(2);
+        ((await repository.GetAllAsync()).Count).Should().Be(3);
     }
 
     [Fact]
-    public async Task UpdateAsync_FailsCleanly_WhenIdDoesNotExist()
+    public async Task Given_InMemoryListing_When_Updating_Then_FailsCleanlyWhenIdDoesNotExist()
     {
         var repository = new InMemoryListingRepository();
         var listing = TestData.Draft(Guid.NewGuid());
 
         var result = await repository.UpdateAsync(listing);
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(ErrorType.NotFound, result.Error!.Type);
-        Assert.Equal("Listing.NotFound", result.Error.Code);
+        (result.IsSuccess).Should().BeFalse();
+        (result.Error!.Type).Should().Be(ErrorType.NotFound);
+        (result.Error.Code).Should().Be("Listing.NotFound");
     }
 
     [Fact]
-    public async Task DeleteAsync_ReturnsFalse_WhenMissing_AndTrue_WhenRemoved()
+    public async Task Given_InMemoryListing_When_Deleting_Then_ReturnsFalseWhenMissingAndTrueWhenRemoved()
     {
         var repository = new InMemoryListingRepository();
         var listing = TestData.Draft(Guid.NewGuid());
         await repository.AddAsync(listing);
 
-        Assert.True(await repository.DeleteAsync(listing.Id));
-        Assert.False(await repository.DeleteAsync(listing.Id));
+        (await repository.DeleteAsync(listing.Id)).Should().BeTrue();
+        (await repository.DeleteAsync(listing.Id)).Should().BeFalse();
     }
 
     [Fact]
-    public async Task ConcurrentAddAndDelete_DoesNotThrow()
+    public async Task Given_InMemoryListing_When_Executing_Then_DoesNotThrow()
     {
         var repository = new InMemoryListingRepository();
         var sellerId = Guid.NewGuid();
@@ -91,6 +91,6 @@ public class InMemoryListingRepositoryTests
 
         var exception = await Record.ExceptionAsync(() => Task.WhenAll(mixed));
 
-        Assert.Null(exception);
+        (exception).Should().BeNull();
     }
 }

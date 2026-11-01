@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{baseUrl}}/api/members/{{memberId}}"
+method: DELETE
+headers:
+  Content-Type: application/json
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status is 404", function () { pm.response.to.have.status(404); });
+      pm.test("Error code is Member.NotFound", function () { pm.expect(pm.response.json().code).to.eql("Member.NotFound"); });
+    language: text/javascript
+order: 3000

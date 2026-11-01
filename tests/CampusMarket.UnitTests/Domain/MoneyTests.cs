@@ -1,7 +1,7 @@
 using CampusMarket.Api.Common;
 using CampusMarket.Api.Domain.ValueObjects;
+using FluentAssertions;
 using Xunit;
-
 namespace CampusMarket.UnitTests.Domain;
 
 public class MoneyTests
@@ -16,29 +16,29 @@ public class MoneyTests
     {
         var result = Money.Create((decimal)input);
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal((decimal)expected, result.Value.Amount);
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.Amount).Should().Be((decimal)expected);
     }
 
     [Theory]
     [InlineData(-1)]
     [InlineData(-0.01)]
-    public void Create_RejectsNegativeAmounts(double input)
+    public void Given_Money_When_Creating_Then_RejectsNegativeAmounts(double input)
         => ResultAssert.Failed(Money.Create((decimal)input), ErrorType.Validation, "Money.Negative");
 
     [Fact]
-    public void Create_RejectsAmountsAboveTheLimit()
+    public void Given_Money_When_Creating_Then_RejectsAmountsAboveTheLimit()
         => ResultAssert.Failed(Money.Create(1_000_000.01m), ErrorType.Validation, "Money.TooLarge");
 
     [Fact]
-    public void TwoMoneyValuesWithTheSameAmount_AreEqual()
-        => Assert.Equal(Money.Create(100m).Value, Money.Create(100.00m).Value);
+    public void Given_Money_When_Executing_Then_AreEqual()
+        => (Money.Create(100.00m).Value).Should().Be(Money.Create(100m).Value);
 
     [Fact]
-    public void Zero_EqualsCreatedZero()
-        => Assert.Equal(Money.Zero, Money.Create(0m).Value);
+    public void Given_Money_When_ComparingValues_Then_EqualsCreatedZero()
+        => (Money.Create(0m).Value).Should().Be(Money.Zero);
 
     [Fact]
-    public void ToString_FormatsWithTwoDecimals()
-        => Assert.Matches(@"^100[.,]50$", Money.Create(100.5m).Value.ToString());
+    public void Given_Money_When_Formatting_Then_FormatsWithTwoDecimals()
+        => (Money.Create(100.5m).Value.ToString()).Should().MatchRegex(@"^100[.,]50$");
 }

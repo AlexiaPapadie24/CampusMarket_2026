@@ -1,11 +1,6 @@
 using System.Text.Json.Serialization;
 using CampusMarket.Api.Features.Listings;
-using CampusMarket.Api.Features.Members.CreateMember;
-using CampusMarket.Api.Features.Members.DeleteMember;
 using CampusMarket.Api.Features.Members;
-using CampusMarket.Api.Features.Members.GetMemberById;
-using CampusMarket.Api.Features.Members.GetMembers;
-using CampusMarket.Api.Features.Members.UpdateMember;
 using CampusMarket.Api.Features.Reservations.ReserveListing;
 using CampusMarket.Api.Infrastructure;
 
@@ -23,12 +18,10 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 // Persistence is selected from "Persistence:Provider" (defaults to InMemory).
 builder.AddPersistence();
 
-// Handlers use scoped repositories and Unit of Work with EF Core persistence.
-builder.Services.AddScoped<CreateMemberHandler>();
-builder.Services.AddScoped<UpdateMemberHandler>();
-builder.Services.AddScoped<DeleteMemberHandler>();
-builder.Services.AddScoped<GetMemberByIdHandler>();
-builder.Services.AddScoped<GetMembersHandler>();
+// Members: every handler registered against its CQRS interface.
+builder.Services.AddMembersHandlers();
+
+// Reservations: reserve listing handler.
 builder.Services.AddScoped<ReserveListingHandler>();
 
 // Listings: every handler registered against its CQRS interface.

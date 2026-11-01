@@ -1,4 +1,5 @@
 using CampusMarket.Api.Common;
+using FluentAssertions;
 using Xunit;
 
 namespace CampusMarket.UnitTests.Common;
@@ -6,48 +7,48 @@ namespace CampusMarket.UnitTests.Common;
 public class ErrorTests
 {
     [Fact]
-    public void Validation_DefaultsToValidationInvalidCode()
+    public void Given_Error_When_Executing_Then_DefaultsToValidationInvalidCode()
     {
         var error = Error.Validation("Name is required.");
 
-        Assert.Equal(ErrorType.Validation, error.Type);
-        Assert.Equal("Validation.Invalid", error.Code);
-        Assert.Equal("Name is required.", error.Message);
+        (error.Type).Should().Be(ErrorType.Validation);
+        (error.Code).Should().Be("Validation.Invalid");
+        (error.Message).Should().Be("Name is required.");
     }
 
     [Fact]
-    public void Validation_KeepsExplicitCode()
+    public void Given_Error_When_Executing_Then_KeepsExplicitCode()
     {
         var error = Error.Validation("Amount is negative.", "Money.Negative");
 
-        Assert.Equal(ErrorType.Validation, error.Type);
-        Assert.Equal("Money.Negative", error.Code);
+        (error.Type).Should().Be(ErrorType.Validation);
+        (error.Code).Should().Be("Money.Negative");
     }
 
     [Fact]
-    public void Forbidden_SetsTypeAndCode()
+    public void Given_ForbiddenError_When_Creating_Then_SetsTypeAndCode()
     {
         var error = Error.Forbidden("Listing.NotOwner", "Only the owner can publish.");
 
-        Assert.Equal(ErrorType.Forbidden, error.Type);
-        Assert.Equal("Listing.NotOwner", error.Code);
+        (error.Type).Should().Be(ErrorType.Forbidden);
+        (error.Code).Should().Be("Listing.NotOwner");
     }
 
     [Fact]
-    public void NotFound_SetsTypeAndCode()
+    public void Given_NotFoundError_When_Creating_Then_SetsTypeAndCode()
     {
         var error = Error.NotFound("Listing.NotFound", "Missing.");
 
-        Assert.Equal(ErrorType.NotFound, error.Type);
-        Assert.Equal("Listing.NotFound", error.Code);
+        (error.Type).Should().Be(ErrorType.NotFound);
+        (error.Code).Should().Be("Listing.NotFound");
     }
 
     [Fact]
-    public void Conflict_SetsTypeAndCode()
+    public void Given_ConflictError_When_Creating_Then_SetsTypeAndCode()
     {
         var error = Error.Conflict("Listing.NotEditable", "Reserved or sold.");
 
-        Assert.Equal(ErrorType.Conflict, error.Type);
-        Assert.Equal("Listing.NotEditable", error.Code);
+        (error.Type).Should().Be(ErrorType.Conflict);
+        (error.Code).Should().Be("Listing.NotEditable");
     }
 }

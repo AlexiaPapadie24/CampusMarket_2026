@@ -1,21 +1,21 @@
 using CampusMarket.Api.Common;
+using FluentAssertions;
 using Xunit;
-
 namespace CampusMarket.UnitTests.Common;
 
 public class ApiRoutesTests
 {
     [Fact]
-    public void Prefix_IsTheVersionedApiRoot()
+    public void Given_ApiRoutes_When_ReadingPrefix_Then_IsTheVersionedApiRoot()
     {
-        Assert.Equal("v1", ApiRoutes.Version);
-        Assert.Equal("/api/v1", ApiRoutes.Prefix);
+        (ApiRoutes.Version).Should().Be("v1");
+        (ApiRoutes.Prefix).Should().Be("/api/v1");
     }
 
     [Fact]
-    public void For_AppendsThePathToTheVersionedRoot()
+    public void Given_ApiRoutes_When_BuildingRoute_Then_AppendsThePathToTheVersionedRoot()
     {
-        Assert.Equal("/api/v1/listings", ApiRoutes.For("/listings"));
-        Assert.Equal("/api/v1/members/42", ApiRoutes.For("/members/42"));
+        (ApiRoutes.For("/listings")).Should().Be("/api/v1/listings");
+        (ApiRoutes.For("/members/42")).Should().Be("/api/v1/members/42");
     }
 }

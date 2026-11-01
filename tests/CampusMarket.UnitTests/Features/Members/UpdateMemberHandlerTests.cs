@@ -2,11 +2,12 @@ using CampusMarket.Api.Common;
 using CampusMarket.Api.Features.Members.UpdateMember;
 using CampusMarket.Api.Infrastructure;
 using CampusMarket.UnitTests.Fakes;
+using FluentAssertions;
 using Xunit;
 
 namespace CampusMarket.UnitTests.Features.Members;
 
-public class UpdateMemberHandlerTests
+public sealed class UpdateMemberHandlerTests
 {
     private readonly InMemoryMemberRepository _members = new();
     private readonly UpdateMemberHandler _handler;
@@ -17,96 +18,118 @@ public class UpdateMemberHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_UpdatesNameAndEmail()
+    public async Task Given_ValidUpdates_When_UpdatingMember_Then_UpdatesNameAndEmail()
     {
+        // Arrange
         var member = TestData.NewMember();
         await _members.AddAsync(member);
 
+        // Act
         var result = await _handler.HandleAsync(
             new UpdateMemberCommand(member.Id, "Ana Updated", "ana.updated@campus.edu"));
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal("Ana Updated", result.Value.Name);
-        Assert.Equal("ana.updated@campus.edu", result.Value.Email);
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Name.Should().Be("Ana Updated");
+        result.Value.Email.Should().Be("ana.updated@campus.edu");
 
         var stored = await _members.GetByIdAsync(member.Id);
-        Assert.Equal("ana.updated@campus.edu", stored.Value.Email.Value);
+        stored.IsSuccess.Should().BeTrue();
+        stored.Value.Email.Value.Should().Be("ana.updated@campus.edu");
     }
 
     [Fact]
-    public async Task HandleAsync_AllowsKeepingOwnEmail()
+    public async Task Given_SameEmail_When_UpdatingMember_Then_AllowsKeepingOwnEmail()
     {
+        // Arrange
         var member = TestData.NewMember();
         await _members.AddAsync(member);
 
+        // Act
         var result = await _handler.HandleAsync(
             new UpdateMemberCommand(member.Id, "Ana Gomez", "ANA@campus.edu"));
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal("ana@campus.edu", result.Value.Email); // emails are normalized to lowercase
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Email.Should().Be("ana@campus.edu"); // emails are normalized to lowercase
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsNotFound_WhenMemberDoesNotExist()
+    public async Task Given_NonExistentMember_When_UpdatingMember_Then_ReturnsNotFoundError()
     {
-        var result = await _handler.HandleAsync(
-            new UpdateMemberCommand(Guid.NewGuid(), "Someone", "someone@campus.edu"));
+        // Arrange
+        var nonExistentId = Guid.NewGuid();
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(ErrorType.NotFound, result.Error!.Type);
-        Assert.Equal("Member.NotFound", result.Error.Code);
+        // Act
+        var result = await _handler.HandleAsync(
+            new UpdateMemberCommand(nonExistentId, "Someone", "someone@campus.edu"));
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Type.Should().Be(ErrorType.NotFound);
+        result.Error.Code.Should().Be("Member.NotFound");
     }
 
     [Theory]
     [InlineData("", "valid@campus.edu")]
     [InlineData("Name", "not-an-email")]
-    public async Task HandleAsync_ReturnsValidationError_WhenBodyIsInvalid(string name, string email)
+    public async Task Given_InvalidBody_When_UpdatingMember_Then_ReturnsValidationError(string name, string email)
     {
+        // Arrange
         var member = TestData.NewMember();
         await _members.AddAsync(member);
 
+        // Act
         var result = await _handler.HandleAsync(new UpdateMemberCommand(member.Id, name, email));
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(ErrorType.Validation, result.Error!.Type);
-        Assert.Equal("Validation.Invalid", result.Error.Code);
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Type.Should().Be(ErrorType.Validation);
+        result.Error.Code.Should().Be("Validation.Invalid");
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsConflict_WhenEmailBelongsToAnotherMember()
+    public async Task Given_EmailBelongingToAnotherMember_When_UpdatingMember_Then_ReturnsConflictError()
     {
+        // Arrange
         var ana = TestData.NewMember("Ana", "ana@campus.edu");
         var bob = TestData.NewMember("Bob", "bob@campus.edu");
         await _members.AddAsync(ana);
         await _members.AddAsync(bob);
 
+        // Act
         var result = await _handler.HandleAsync(
             new UpdateMemberCommand(ana.Id, "Ana", "bob@campus.edu"));
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(ErrorType.Conflict, result.Error!.Type);
-        Assert.Equal("Member.EmailExists", result.Error.Code);
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Type.Should().Be(ErrorType.Conflict);
+        result.Error.Code.Should().Be("Member.EmailExists");
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsConflict_WhenEmailDiffersOnlyByCase()
+    public async Task Given_EmailDiffersOnlyByCase_When_UpdatingMember_Then_ReturnsConflictError()
     {
+        // Arrange
         var ana = TestData.NewMember("Ana", "ana@campus.edu");
         var bob = TestData.NewMember("Bob", "bob@campus.edu");
         await _members.AddAsync(ana);
         await _members.AddAsync(bob);
 
+        // Act
         var result = await _handler.HandleAsync(
             new UpdateMemberCommand(ana.Id, "Ana", "BOB@CAMPUS.EDU"));
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(ErrorType.Conflict, result.Error!.Type);
-        Assert.Equal("Member.EmailExists", result.Error.Code);
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Type.Should().Be(ErrorType.Conflict);
+        result.Error.Code.Should().Be("Member.EmailExists");
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsRepositoryError_WhenUpdateFails()
+    public async Task Given_FailingRepository_When_UpdatingMember_Then_ReturnsRepositoryError()
     {
+        // Arrange
         var member = TestData.NewMember();
         await _members.AddAsync(member);
         var failing = new FailingMemberRepository(_members)
@@ -115,24 +138,33 @@ public class UpdateMemberHandlerTests
         };
         var handler = new UpdateMemberHandler(failing, new InMemoryUnitOfWork());
 
+        // Act
         var result = await handler.HandleAsync(
             new UpdateMemberCommand(member.Id, "Ana", "ana@campus.edu"));
 
-        ResultAssert.Failed(result, ErrorType.Conflict, "Member.EmailExists");
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Type.Should().Be(ErrorType.Conflict);
+        result.Error.Code.Should().Be("Member.EmailExists");
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsSaveError_WhenUnitOfWorkFails()
+    public async Task Given_FailingUnitOfWork_When_UpdatingMember_Then_ReturnsSaveError()
     {
+        // Arrange
         var member = TestData.NewMember();
         await _members.AddAsync(member);
         var handler = new UpdateMemberHandler(
             _members,
             new FailingUnitOfWork(Error.Conflict("Persistence.Conflict", "commit failed")));
 
+        // Act
         var result = await handler.HandleAsync(
             new UpdateMemberCommand(member.Id, "Ana", "ana@campus.edu"));
 
-        ResultAssert.Failed(result, ErrorType.Conflict, "Persistence.Conflict");
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Type.Should().Be(ErrorType.Conflict);
+        result.Error.Code.Should().Be("Persistence.Conflict");
     }
 }

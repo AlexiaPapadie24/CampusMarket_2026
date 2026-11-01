@@ -2,8 +2,8 @@ using CampusMarket.Api.Domain;
 using CampusMarket.Api.Domain.ValueObjects;
 using CampusMarket.Api.Features.Listings.GetListings;
 using CampusMarket.Api.Infrastructure;
+using FluentAssertions;
 using Xunit;
-
 namespace CampusMarket.UnitTests.Features.Listings;
 
 public class GetListingsHandlerTests
@@ -40,7 +40,7 @@ public class GetListingsHandlerTests
         => new(category, minPrice, maxPrice, page, pageSize);
 
     [Fact]
-    public async Task HandleAsync_ReturnsOnlyActiveListings()
+    public async Task Given_GetListings_When_Handling_Then_ReturnsOnlyActiveListings()
     {
         var active = await AddActiveAsync("Active book", Category.Textbooks, 30m);
         await _listings.AddAsync(TestData.InStatus(Guid.NewGuid(), ListingStatus.Draft));
@@ -49,25 +49,25 @@ public class GetListingsHandlerTests
 
         var result = await _handler.HandleAsync(Query());
 
-        var item = Assert.Single(result.Value.Items);
-        Assert.Equal(active.Id, item.Id);
-        Assert.Equal(1, result.Value.TotalCount);
+        var item = (result.Value.Items).Should().ContainSingle().Which;
+        (item.Id).Should().Be(active.Id);
+        (result.Value.TotalCount).Should().Be(1);
     }
 
     [Fact]
-    public async Task HandleAsync_FiltersByCategory()
+    public async Task Given_GetListings_When_Handling_Then_FiltersByCategory()
     {
         var book = await AddActiveAsync("Book", Category.Textbooks, 30m);
         await AddActiveAsync("Laptop", Category.Laptops, 1800m);
 
         var result = await _handler.HandleAsync(Query(category: Category.Textbooks));
 
-        var item = Assert.Single(result.Value.Items);
-        Assert.Equal(book.Id, item.Id);
+        var item = (result.Value.Items).Should().ContainSingle().Which;
+        (item.Id).Should().Be(book.Id);
     }
 
     [Fact]
-    public async Task HandleAsync_FiltersByPriceRange_IncludingTheLimits()
+    public async Task Given_GetListings_When_Handling_Then_FiltersByPriceRangeIncludingTheLimits()
     {
         var cheap = await AddActiveAsync("Cheap", Category.Other, 10m);
         var middle = await AddActiveAsync("Middle", Category.Other, 50m);
@@ -76,13 +76,13 @@ public class GetListingsHandlerTests
         var result = await _handler.HandleAsync(Query(minPrice: 10m, maxPrice: 50m));
 
         var ids = result.Value.Items.Select(l => l.Id).ToList();
-        Assert.Equal(2, ids.Count);
-        Assert.Contains(cheap.Id, ids);
-        Assert.Contains(middle.Id, ids);
+        (ids.Count).Should().Be(2);
+        (ids).Should().Contain(cheap.Id);
+        (ids).Should().Contain(middle.Id);
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsRequestedPage_SortedByTitle()
+    public async Task Given_GetListings_When_Handling_Then_ReturnsRequestedPageSortedByTitle()
     {
         await AddActiveAsync("C item", Category.Other, 10m);
         await AddActiveAsync("A item", Category.Other, 10m);
@@ -90,60 +90,60 @@ public class GetListingsHandlerTests
 
         var result = await _handler.HandleAsync(Query(page: 2, pageSize: 1));
 
-        var item = Assert.Single(result.Value.Items);
-        Assert.Equal("B item", item.Title);
-        Assert.Equal(2, result.Value.Page);
-        Assert.Equal(1, result.Value.PageSize);
-        Assert.Equal(3, result.Value.TotalCount);
+        var item = (result.Value.Items).Should().ContainSingle().Which;
+        (item.Title).Should().Be("B item");
+        (result.Value.Page).Should().Be(2);
+        (result.Value.PageSize).Should().Be(1);
+        (result.Value.TotalCount).Should().Be(3);
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsEmptyPage_WhenPageIsBeyondTheEnd()
+    public async Task Given_GetListings_When_Handling_Then_ReturnsEmptyPageWhenPageIsBeyondTheEnd()
     {
         await AddActiveAsync("Only one", Category.Other, 10m);
 
         var result = await _handler.HandleAsync(Query(page: 99));
 
-        Assert.Empty(result.Value.Items);
-        Assert.Equal(1, result.Value.TotalCount);
+        (result.Value.Items).Should().BeEmpty();
+        (result.Value.TotalCount).Should().Be(1);
     }
 
     [Fact]
-    public async Task HandleAsync_UsesDefaults_WhenPageOrPageSizeIsLessThanOne()
+    public async Task Given_GetListings_When_Handling_Then_UsesDefaultsWhenPageOrPageSizeIsLessThanOne()
     {
         await AddActiveAsync("Only one", Category.Other, 10m);
 
         var result = await _handler.HandleAsync(Query(page: 0, pageSize: 0));
 
-        Assert.Equal(1, result.Value.Page);
-        Assert.Equal(20, result.Value.PageSize);
-        Assert.Single(result.Value.Items);
+        (result.Value.Page).Should().Be(1);
+        (result.Value.PageSize).Should().Be(20);
+        (result.Value.Items).Should().ContainSingle();
     }
 
     [Fact]
-    public async Task HandleAsync_CapsPageSizeAtTheMaximum()
+    public async Task Given_GetListings_When_Handling_Then_CapsPageSizeAtTheMaximum()
     {
         await AddActiveAsync("Only one", Category.Other, 10m);
 
         var result = await _handler.HandleAsync(Query(pageSize: 1000));
 
-        Assert.Equal(GetListingsHandler.MaxPageSize, result.Value.PageSize);
-        Assert.Single(result.Value.Items);
+        (result.Value.PageSize).Should().Be(GetListingsHandler.MaxPageSize);
+        (result.Value.Items).Should().ContainSingle();
     }
 
     [Fact]
-    public async Task Response_MapsEachListingToASummary()
+    public async Task Given_GetListings_When_MappingResponse_Then_MapsEachListingToASummary()
     {
         var book = await AddActiveAsync("Book", Category.Textbooks, 30m);
         var result = await _handler.HandleAsync(Query());
 
         var response = result.Value;
 
-        var summary = Assert.Single(response.Items);
-        Assert.Equal(book.Id, summary.Id);
-        Assert.Equal("Book", summary.Title);
-        Assert.Equal(30m, summary.AskingPrice);
-        Assert.Equal(ListingStatus.Active, summary.Status);
-        Assert.Equal(1, response.TotalCount);
+        var summary = (response.Items).Should().ContainSingle().Which;
+        (summary.Id).Should().Be(book.Id);
+        (summary.Title).Should().Be("Book");
+        (summary.AskingPrice).Should().Be(30m);
+        (summary.Status).Should().Be(ListingStatus.Active);
+        (response.TotalCount).Should().Be(1);
     }
 }

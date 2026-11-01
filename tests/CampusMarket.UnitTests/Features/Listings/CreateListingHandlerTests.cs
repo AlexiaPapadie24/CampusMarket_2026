@@ -3,8 +3,8 @@ using CampusMarket.Api.Domain;
 using CampusMarket.Api.Features.Listings.CreateListing;
 using CampusMarket.Api.Infrastructure;
 using CampusMarket.UnitTests.Fakes;
+using FluentAssertions;
 using Xunit;
-
 namespace CampusMarket.UnitTests.Features.Listings;
 
 public class CreateListingHandlerTests
@@ -33,88 +33,88 @@ public class CreateListingHandlerTests
         => new(sellerId, title, Category.Laptops, Condition.Good, originalPrice, askingPrice, AgeInMonths: 24);
 
     [Fact]
-    public async Task HandleAsync_CreatesDraftAndStoresIt_WhenDataIsValid()
+    public async Task Given_CreateListing_When_Handling_Then_CreatesDraftAndStoresItWhenDataIsValid()
     {
         var sellerId = await AddSellerAsync();
 
         var result = await _handler.HandleAsync(Command(sellerId));
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(ListingStatus.Draft, result.Value.Status);
-        Assert.Equal(1, result.Value.Version);
-        Assert.Equal(sellerId, result.Value.SellerId);
-        Assert.Equal(1800m, result.Value.AskingPrice);
-        Assert.Equal(3500m, result.Value.OriginalPrice);
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.Status).Should().Be(ListingStatus.Draft);
+        (result.Value.Version).Should().Be(1);
+        (result.Value.SellerId).Should().Be(sellerId);
+        (result.Value.AskingPrice).Should().Be(1800m);
+        (result.Value.OriginalPrice).Should().Be(3500m);
 
         var stored = await _listings.GetByIdAsync(result.Value.Id);
-        Assert.True(stored.IsSuccess);
+        (stored.IsSuccess).Should().BeTrue();
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsNotFound_WhenSellerDoesNotExist()
+    public async Task Given_CreateListing_When_Handling_Then_ReturnsNotFoundWhenSellerDoesNotExist()
     {
         var result = await _handler.HandleAsync(Command(Guid.NewGuid()));
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(ErrorType.NotFound, result.Error!.Type);
-        Assert.Equal("Member.NotFound", result.Error.Code);
-        Assert.Empty(await _listings.GetAllAsync());
+        (result.IsSuccess).Should().BeFalse();
+        (result.Error!.Type).Should().Be(ErrorType.NotFound);
+        (result.Error.Code).Should().Be("Member.NotFound");
+        (await _listings.GetAllAsync()).Should().BeEmpty();
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsValidationError_WhenTitleIsEmpty()
+    public async Task Given_CreateListing_When_Handling_Then_ReturnsValidationErrorWhenTitleIsEmpty()
     {
         var sellerId = await AddSellerAsync();
 
         var result = await _handler.HandleAsync(Command(sellerId, title: ""));
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(ErrorType.Validation, result.Error!.Type);
-        Assert.Equal("Validation.Invalid", result.Error.Code);
-        Assert.Empty(await _listings.GetAllAsync());
+        (result.IsSuccess).Should().BeFalse();
+        (result.Error!.Type).Should().Be(ErrorType.Validation);
+        (result.Error.Code).Should().Be("Validation.Invalid");
+        (await _listings.GetAllAsync()).Should().BeEmpty();
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsValidationError_WhenAskingPriceIsZero()
+    public async Task Given_CreateListing_When_Handling_Then_ReturnsValidationErrorWhenAskingPriceIsZero()
     {
         var sellerId = await AddSellerAsync();
 
         var result = await _handler.HandleAsync(Command(sellerId, askingPrice: 0m));
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(ErrorType.Validation, result.Error!.Type);
-        Assert.Equal("Validation.Invalid", result.Error.Code);
+        (result.IsSuccess).Should().BeFalse();
+        (result.Error!.Type).Should().Be(ErrorType.Validation);
+        (result.Error.Code).Should().Be("Validation.Invalid");
     }
 
     [Fact]
-    public async Task HandleAsync_TrimsTitle()
+    public async Task Given_CreateListing_When_Handling_Then_TrimsTitle()
     {
         var sellerId = await AddSellerAsync();
 
         var result = await _handler.HandleAsync(Command(sellerId, title: "   Lab coat   "));
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal("Lab coat", result.Value.Title);
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.Title).Should().Be("Lab coat");
     }
 
     [Fact]
-    public void Response_CopiesListingFieldsAndPricesAsNumbers()
+    public void Given_CreateListing_When_MappingResponse_Then_CopiesListingFieldsAndPricesAsNumbers()
     {
         var listing = TestData.Draft(Guid.NewGuid(), title: "Calculus book", askingPrice: 100m, originalPrice: 200m);
 
         var response = CreateListingResponse.FromDomain(listing);
 
-        Assert.Equal(listing.Id, response.Id);
-        Assert.Equal(listing.SellerId, response.SellerId);
-        Assert.Equal("Calculus book", response.Title);
-        Assert.Equal(100m, response.AskingPrice);
-        Assert.Equal(200m, response.OriginalPrice);
-        Assert.Equal(ListingStatus.Draft, response.Status);
-        Assert.Equal(1, response.Version);
+        (response.Id).Should().Be(listing.Id);
+        (response.SellerId).Should().Be(listing.SellerId);
+        (response.Title).Should().Be("Calculus book");
+        (response.AskingPrice).Should().Be(100m);
+        (response.OriginalPrice).Should().Be(200m);
+        (response.Status).Should().Be(ListingStatus.Draft);
+        (response.Version).Should().Be(1);
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsMoneyError_WhenAskingPriceExceedsTheLimit()
+    public async Task Given_CreateListing_When_Handling_Then_ReturnsMoneyErrorWhenAskingPriceExceedsTheLimit()
     {
         var sellerId = await AddSellerAsync();
 
@@ -124,7 +124,7 @@ public class CreateListingHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsMoneyError_WhenOriginalPriceExceedsTheLimit()
+    public async Task Given_CreateListing_When_Handling_Then_ReturnsMoneyErrorWhenOriginalPriceExceedsTheLimit()
     {
         var sellerId = await AddSellerAsync();
         var command = new CreateListingCommand(
@@ -137,7 +137,7 @@ public class CreateListingHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsRepositoryError_WhenAddFails()
+    public async Task Given_CreateListing_When_Handling_Then_ReturnsRepositoryErrorWhenAddFails()
     {
         var sellerId = await AddSellerAsync();
         var failing = new FailingListingRepository(_listings)
@@ -152,7 +152,7 @@ public class CreateListingHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsSaveError_WhenUnitOfWorkFails()
+    public async Task Given_CreateListing_When_Handling_Then_ReturnsSaveErrorWhenUnitOfWorkFails()
     {
         var sellerId = await AddSellerAsync();
         var handler = new CreateListingHandler(

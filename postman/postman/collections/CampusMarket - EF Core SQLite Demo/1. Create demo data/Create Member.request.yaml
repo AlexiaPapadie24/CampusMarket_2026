@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/api/members"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "SQLite Demo Seller",
+      "email": "sqlite-demo-{{$guid}}@campus.edu"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Member creation returns 201", function () { pm.response.to.have.status(201); });
+      pm.test("Created member has the expected name", function () { pm.expect(pm.response.json().name).to.eql("SQLite Demo Seller"); });
+      pm.collectionVariables.set("memberId", pm.response.json().id);
+      pm.collectionVariables.set("memberEmail", pm.response.json().email.value);
+    language: text/javascript
+order: 1000

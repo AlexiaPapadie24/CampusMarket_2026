@@ -2,8 +2,8 @@ using CampusMarket.Api.Common;
 using CampusMarket.Api.Domain;
 using CampusMarket.Api.Features.Listings.GetListingById;
 using CampusMarket.Api.Infrastructure;
+using FluentAssertions;
 using Xunit;
-
 namespace CampusMarket.UnitTests.Features.Listings;
 
 public class GetListingByIdHandlerTests
@@ -17,58 +17,58 @@ public class GetListingByIdHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsListing_WhenItExists()
+    public async Task Given_GetListingById_When_Handling_Then_ReturnsListingWhenItExists()
     {
         var listing = TestData.Draft(Guid.NewGuid());
         await _listings.AddAsync(listing);
 
         var result = await _handler.HandleAsync(new GetListingByIdQuery(listing.Id));
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(listing.Id, result.Value.Id);
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.Id).Should().Be(listing.Id);
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsNotFound_WhenListingDoesNotExist()
+    public async Task Given_GetListingById_When_Handling_Then_ReturnsNotFoundWhenListingDoesNotExist()
     {
         var result = await _handler.HandleAsync(new GetListingByIdQuery(Guid.NewGuid()));
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(ErrorType.NotFound, result.Error!.Type);
-        Assert.Equal("Listing.NotFound", result.Error.Code);
+        (result.IsSuccess).Should().BeFalse();
+        (result.Error!.Type).Should().Be(ErrorType.NotFound);
+        (result.Error.Code).Should().Be("Listing.NotFound");
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsDraftListing_BecauseLookupByIdIgnoresStatus()
+    public async Task Given_GetListingById_When_Handling_Then_ReturnsDraftListingBecauseLookupByIdIgnoresStatus()
     {
         var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Draft);
         await _listings.AddAsync(listing);
 
         var result = await _handler.HandleAsync(new GetListingByIdQuery(listing.Id));
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(ListingStatus.Draft, result.Value.Status);
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.Status).Should().Be(ListingStatus.Draft);
     }
 
     [Fact]
-    public void Response_HasNoSoldPrice_WhenListingIsNotSold()
+    public void Given_GetListingById_When_MappingResponse_Then_HasNoSoldPriceWhenListingIsNotSold()
     {
         var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Active);
 
         var response = GetListingByIdResponse.FromDomain(listing);
 
-        Assert.Equal(ListingStatus.Active, response.Status);
-        Assert.Null(response.SoldPrice);
+        (response.Status).Should().Be(ListingStatus.Active);
+        (response.SoldPrice).Should().BeNull();
     }
 
     [Fact]
-    public void Response_HasSoldPrice_WhenListingIsSold()
+    public void Given_GetListingById_When_MappingResponse_Then_HasSoldPriceWhenListingIsSold()
     {
         var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Sold);
 
         var response = GetListingByIdResponse.FromDomain(listing);
 
-        Assert.Equal(ListingStatus.Sold, response.Status);
-        Assert.Equal(listing.AskingPrice.Amount, response.SoldPrice);
+        (response.Status).Should().Be(ListingStatus.Sold);
+        (response.SoldPrice).Should().Be(listing.AskingPrice.Amount);
     }
 }
