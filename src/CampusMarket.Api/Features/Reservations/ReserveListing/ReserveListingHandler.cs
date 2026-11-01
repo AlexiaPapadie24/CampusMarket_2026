@@ -49,11 +49,24 @@ public sealed class ReserveListingHandler
             var active = await _reservations.GetActiveByListingIdAsync(listing.Value.Id, cancellationToken);
             if (active.IsSuccess && !active.Value.IsActive(now))
             {
-                active.Value.Expire();
-                listing.Value.ReleaseReservation();
+                // The listing owns the transition; the reservation is passed explicitly because
+                // EF Core does not load Listing.Reservations.
+                var expired = listing.Value.ExpireReservation(active.Value, now);
+                if (!expired.IsSuccess)
+                    return Result<Reservation>.Failure(expired.Error!);
 
-                await _reservations.UpdateAsync(active.Value, cancellationToken);
-                await _listings.UpdateAsync(listing.Value, cancellationToken);
+                var reservationUpdated = await _reservations.UpdateAsync(active.Value, cancellationToken);
+                if (!reservationUpdated.IsSuccess)
+                    return Result<Reservation>.Failure(reservationUpdated.Error!);
+
+                var cleanupListingUpdated = await _listings.UpdateAsync(listing.Value, cancellationToken);
+                if (!cleanupListingUpdated.IsSuccess)
+                    return Result<Reservation>.Failure(cleanupListingUpdated.Error!);
+
+                // Persist the cleanup now: the new reservation may still be rejected by R5.
+                var cleanupSaved = await _unitOfWork.SaveChangesAsync(cancellationToken);
+                if (!cleanupSaved.IsSuccess)
+                    return Result<Reservation>.Failure(cleanupSaved.Error!);
             }
         }
 

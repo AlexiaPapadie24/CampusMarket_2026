@@ -16,7 +16,7 @@ The integration project uses the same `ExcludeByAttribute` and `ExcludeByFile` a
 ## Unit-scope exclusions
 
 Every row is configured in `tests/CampusMarket.UnitTests/CampusMarket.UnitTests.csproj`, except the
-last one: a residual line that coverlet cannot exclude individually.
+last one: residual lines that coverlet cannot exclude individually.
 
 | # | Excluded | Configured as | Justification |
 |---|----------|---------------|---------------|
@@ -29,27 +29,27 @@ last one: a residual line that coverlet cannot exclude individually.
 | 7 | `System.Text.RegularExpressions.Generated.*` | `Exclude` | Source-generated regex implementation, not hand-written. |
 | 8 | `GeneratedCodeAttribute`, `CompilerGeneratedAttribute` | `ExcludeByAttribute` | Compiler-synthesised members (record members, async state machines). |
 | 9 | `**/obj/**/*.cs` | `ExcludeByFile` | Build-generated sources under `obj/` (assembly attributes and generated files); not source code. |
-| 10 | `CreateMemberHandler.cs:34` (`if (!created.IsSuccess)`) | not configurable | Defensive re-check after `CreateMemberValidator`. The validator and `Member.Create` apply the same name and email rules, so the branch is unreachable through the handler. Kept as a guard; it is the only uncovered line in the unit scope. |
+| 10 | `CreateListingHandler.cs:55`, `CreateMemberHandler.cs:34`, `UpdateMemberHandler.cs:38` | not configurable | Defensive re-checks after the slice validators. Each validator applies the same rules as the domain factory/update method, so these branches are unreachable through the handlers. They are kept as guards and are the only uncovered lines in the unit scope. |
 
 ## DTOs and mapping classes
 
 The assignment lists "pure DTOs and mapping classes" as candidates for exclusion. We only exclude the
 **input** records (`*Request`), which are bound by the framework and have no logic. The `*Command` and
-`*Query` records and the mapping records (`*Response`, `ListingSummary`) are **not** excluded: they are
-exercised through the handler and mapping tests and reach 100% line coverage, so excluding them would
-hide real coverage instead of protecting the metric.
+`*Query` records and the mapping records (`*Response`, `ListingSummary`, `MemberSummary`) are **not**
+excluded: they are exercised through the handler and mapping tests and reach 100% line coverage, so
+excluding them would hide real coverage instead of protecting the metric.
 
 ## Results
 
 | Scope | Lines | Branches | Methods | Tests |
 |---|---:|---:|---:|---:|
-| **Unit** | **99.8%** (760/761) | **98%** (246/251) | **100%** (112/112) | 248 |
-| Integration | 61.4% (827/1345) | 33.8% (125/369) | 62.3% (126/202) | 3 |
-| Combined | **85.4%** (1149/1345) | 75.3% (278/369) | 87.6% (177/202) | 251 |
+| **Unit** | **99.6%** (838/841) | **97.5%** (280/287) | **100%** (118/118) | 272 |
+| Integration | 60.2% (859/1425) | 32.5% (132/405) | 62.9% (131/208) | 4 |
+| Combined | **86.9%** (1239/1425) | **77.5%** (314/405) | **88.9%** (185/208) | 276 |
 
-The integration and combined scopes are lower because only three end-to-end tests exist; they cover the
-main EF Core/HTTP paths, not every branch. The unit scope is the number the unit-testing deliverable
-reports.
+The integration and combined scopes are lower because only four end-to-end tests exist; they cover the
+main EF Core/HTTP paths (including R8 concurrency), not every branch. The unit scope is the number the
+unit-testing deliverable reports.
 
 ## Reproducing
 

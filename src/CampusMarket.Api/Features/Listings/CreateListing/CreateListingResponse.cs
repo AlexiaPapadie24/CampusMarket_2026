@@ -2,7 +2,7 @@ using CampusMarket.Api.Domain;
 
 namespace CampusMarket.Api.Features.Listings.CreateListing;
 
-/// <summary>Body returned by POST /api/listings (201 Created).</summary>
+/// <summary>Body returned by POST /api/v1/listings (201 Created).</summary>
 public sealed record CreateListingResponse(
     Guid Id,
     Guid SellerId,

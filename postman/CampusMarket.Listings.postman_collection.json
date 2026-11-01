@@ -19,7 +19,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/members",
+            "url": "{{baseUrl}}/api/v1/members",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Postman Seller\",\n  \"email\": \"seller-{{$guid}}@campus.edu\"\n}",
@@ -53,7 +53,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/listings",
+            "url": "{{baseUrl}}/api/v1/listings",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"sellerId\": \"{{sellerId}}\",\n  \"title\": \"Laptop Dell Latitude\",\n  \"category\": \"Laptops\",\n  \"condition\": \"Good\",\n  \"originalPrice\": 3500,\n  \"askingPrice\": 1800,\n  \"ageInMonths\": 24\n}",
@@ -71,7 +71,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 201\", function () { pm.response.to.have.status(201); });",
-                  "pm.test(\"Location header points to the new listing\", function () { pm.expect(pm.response.headers.get(\"Location\")).to.eql(\"/api/listings/\" + pm.response.json().id); });",
+                  "pm.test(\"Location header points to the new listing\", function () { pm.expect(pm.response.headers.get(\"Location\")).to.eql(\"/api/v1/listings/\" + pm.response.json().id); });",
                   "pm.test(\"New listing is a Draft\", function () { pm.expect(pm.response.json().status).to.eql(\"Draft\"); });",
                   "pm.test(\"Version starts at 1\", function () { pm.expect(pm.response.json().version).to.eql(1); });",
                   "pm.test(\"Prices are plain numbers\", function () { pm.expect(pm.response.json().askingPrice).to.eql(1800); });",
@@ -91,7 +91,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/listings",
+            "url": "{{baseUrl}}/api/v1/listings",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"sellerId\": \"{{sellerId}}\",\n  \"title\": \"\",\n  \"category\": \"Laptops\",\n  \"condition\": \"Good\",\n  \"originalPrice\": 0,\n  \"askingPrice\": 100,\n  \"ageInMonths\": 12\n}",
@@ -125,7 +125,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/listings",
+            "url": "{{baseUrl}}/api/v1/listings",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"sellerId\": \"{{$guid}}\",\n  \"title\": \"Scientific calculator\",\n  \"category\": \"Other\",\n  \"condition\": \"Good\",\n  \"originalPrice\": 100,\n  \"askingPrice\": 50,\n  \"ageInMonths\": 12\n}",
@@ -159,7 +159,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/listings",
+            "url": "{{baseUrl}}/api/v1/listings",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"sellerId\": \"{{sellerId}}\",\n  \"title\": \"Free notes\",\n  \"category\": \"ProblemSets\",\n  \"condition\": \"Good\",\n  \"originalPrice\": 20,\n  \"askingPrice\": 0,\n  \"ageInMonths\": 12\n}",
@@ -193,7 +193,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/listings",
+            "url": "{{baseUrl}}/api/v1/listings",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"sellerId\": \"{{sellerId}}\",\n  \"title\": \"   Lab coat   \",\n  \"category\": \"LabEquipment\",\n  \"condition\": \"Good\",\n  \"originalPrice\": 90,\n  \"askingPrice\": 40,\n  \"ageInMonths\": 12\n}",
@@ -232,7 +232,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/members",
+            "url": "{{baseUrl}}/api/v1/members",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Postman Seller\",\n  \"email\": \"seller-{{$guid}}@campus.edu\"\n}",
@@ -266,7 +266,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/listings",
+            "url": "{{baseUrl}}/api/v1/listings",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"sellerId\": \"{{sellerId}}\",\n  \"title\": \"Postman book\",\n  \"category\": \"Textbooks\",\n  \"condition\": \"Worn\",\n  \"originalPrice\": 80,\n  \"askingPrice\": 30,\n  \"ageInMonths\": 12\n}",
@@ -295,7 +295,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/listings/{{listingId}}"
+            "url": "{{baseUrl}}/api/v1/listings/{{listingId}}"
           },
           "event": [
             {
@@ -317,7 +317,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/listings/{{$guid}}"
+            "url": "{{baseUrl}}/api/v1/listings/{{$guid}}"
           },
           "event": [
             {
@@ -337,7 +337,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/listings/not-a-guid"
+            "url": "{{baseUrl}}/api/v1/listings/not-a-guid"
           },
           "event": [
             {
@@ -366,7 +366,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/members",
+            "url": "{{baseUrl}}/api/v1/members",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Postman Seller\",\n  \"email\": \"seller-{{$guid}}@campus.edu\"\n}",
@@ -400,7 +400,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/listings",
+            "url": "{{baseUrl}}/api/v1/listings",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"sellerId\": \"{{sellerId}}\",\n  \"title\": \"Postman textbook\",\n  \"category\": \"Textbooks\",\n  \"condition\": \"Good\",\n  \"originalPrice\": 80,\n  \"askingPrice\": 30,\n  \"ageInMonths\": 12\n}",
@@ -434,7 +434,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/listings/{{textbookId}}/publish",
+            "url": "{{baseUrl}}/api/v1/listings/{{textbookId}}/publish",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"sellerId\": \"{{sellerId}}\"\n}",
@@ -467,7 +467,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/listings",
+            "url": "{{baseUrl}}/api/v1/listings",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"sellerId\": \"{{sellerId}}\",\n  \"title\": \"Postman laptop\",\n  \"category\": \"Laptops\",\n  \"condition\": \"Good\",\n  \"originalPrice\": 3500,\n  \"askingPrice\": 1800,\n  \"ageInMonths\": 12\n}",
@@ -501,7 +501,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/listings/{{laptopId}}/publish",
+            "url": "{{baseUrl}}/api/v1/listings/{{laptopId}}/publish",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"sellerId\": \"{{sellerId}}\"\n}",
@@ -534,7 +534,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/listings",
+            "url": "{{baseUrl}}/api/v1/listings",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"sellerId\": \"{{sellerId}}\",\n  \"title\": \"Postman draft\",\n  \"category\": \"Textbooks\",\n  \"condition\": \"Good\",\n  \"originalPrice\": 80,\n  \"askingPrice\": 25,\n  \"ageInMonths\": 12\n}",
@@ -563,7 +563,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/listings?pageSize=1000"
+            "url": "{{baseUrl}}/api/v1/listings?pageSize=1000"
           },
           "event": [
             {
@@ -587,7 +587,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/listings?category=Textbooks&minPrice=10&maxPrice=50&pageSize=1000"
+            "url": "{{baseUrl}}/api/v1/listings?category=Textbooks&minPrice=10&maxPrice=50&pageSize=1000"
           },
           "event": [
             {
@@ -609,7 +609,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/listings?page=1&pageSize=1"
+            "url": "{{baseUrl}}/api/v1/listings?page=1&pageSize=1"
           },
           "event": [
             {
@@ -630,7 +630,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/listings?page=9999"
+            "url": "{{baseUrl}}/api/v1/listings?page=9999"
           },
           "event": [
             {
@@ -650,7 +650,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/listings?category=Cars"
+            "url": "{{baseUrl}}/api/v1/listings?category=Cars"
           },
           "event": [
             {

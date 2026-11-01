@@ -19,7 +19,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/members",
+            "url": "{{baseUrl}}/api/v1/members",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"SQLite Demo Seller\",\n  \"email\": \"sqlite-demo-{{$guid}}@campus.edu\"\n}",
@@ -39,7 +39,7 @@
                   "pm.test(\"Member creation returns 201\", function () { pm.response.to.have.status(201); });",
                   "pm.test(\"Created member has the expected name\", function () { pm.expect(pm.response.json().name).to.eql(\"SQLite Demo Seller\"); });",
                   "pm.collectionVariables.set(\"memberId\", pm.response.json().id);",
-                  "pm.collectionVariables.set(\"memberEmail\", pm.response.json().email.value);"
+                  "pm.collectionVariables.set(\"memberEmail\", pm.response.json().email);"
                 ]
               }
             }
@@ -55,7 +55,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/listings",
+            "url": "{{baseUrl}}/api/v1/listings",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"sellerId\": \"{{memberId}}\",\n  \"title\": \"SQLite Persistence Demo Listing\",\n  \"category\": \"Textbooks\",\n  \"condition\": \"Good\",\n  \"originalPrice\": 40.25,\n  \"askingPrice\": 19.95,\n  \"ageInMonths\": 11\n}",
@@ -91,7 +91,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/members/{{memberId}}"
+            "url": "{{baseUrl}}/api/v1/members/{{memberId}}"
           },
           "event": [
             {
@@ -101,7 +101,7 @@
                 "exec": [
                   "pm.test(\"Member lookup returns 200 after restart\", function () { pm.response.to.have.status(200); });",
                   "pm.test(\"Persisted member id matches\", function () { pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get(\"memberId\")); });",
-                  "pm.test(\"Persisted member email matches\", function () { pm.expect(pm.response.json().email.value).to.eql(pm.collectionVariables.get(\"memberEmail\")); });"
+                  "pm.test(\"Persisted member email matches\", function () { pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get(\"memberEmail\")); });"
                 ]
               }
             }
@@ -112,7 +112,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/listings/{{listingId}}"
+            "url": "{{baseUrl}}/api/v1/listings/{{listingId}}"
           },
           "event": [
             {

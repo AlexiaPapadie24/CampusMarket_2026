@@ -2,7 +2,7 @@ using CampusMarket.Api.Domain;
 
 namespace CampusMarket.Api.Features.Listings.GetListings;
 
-/// <summary>Body returned by GET /api/listings (200 OK): one page of listings.</summary>
+/// <summary>Body returned by GET /api/v1/listings (200 OK): one page of listings.</summary>
 public sealed record GetListingsResponse(
     IReadOnlyList<ListingSummary> Items,
     int Page,

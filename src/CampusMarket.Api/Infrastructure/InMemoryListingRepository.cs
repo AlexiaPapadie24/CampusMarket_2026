@@ -7,7 +7,7 @@ namespace CampusMarket.Api.Infrastructure;
 
 /// <summary>
 /// In-memory <see cref="IListingRepository"/> backed by a <see cref="ConcurrentDictionary{TKey,TValue}"/>.
-/// Temporary stand-in for the EF Core repository; registered as a singleton.
+/// In-memory implementation used by the default API configuration; registered as a singleton.
 /// </summary>
 public sealed class InMemoryListingRepository : IListingRepository
 {

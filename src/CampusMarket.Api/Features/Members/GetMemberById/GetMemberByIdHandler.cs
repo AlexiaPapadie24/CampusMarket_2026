@@ -1,7 +1,5 @@
 using CampusMarket.Api.Common;
-using CampusMarket.Api.Domain;
 using CampusMarket.Api.Domain.Members;
-using CampusMarket.Api.Infrastructure;
 
 namespace CampusMarket.Api.Features.Members.GetMemberById;
 
@@ -11,8 +9,14 @@ public sealed class GetMemberByIdHandler
 
     public GetMemberByIdHandler(IMemberRepository members) => _members = members;
 
-    public Task<Result<Member>> HandleAsync(
+    public async Task<Result<GetMemberByIdResponse>> HandleAsync(
         GetMemberByIdQuery query,
         CancellationToken cancellationToken = default)
-        => _members.GetByIdAsync(query.MemberId, cancellationToken);
+    {
+        var member = await _members.GetByIdAsync(query.MemberId, cancellationToken);
+
+        return member.IsSuccess
+            ? Result<GetMemberByIdResponse>.Success(GetMemberByIdResponse.FromDomain(member.Value))
+            : Result<GetMemberByIdResponse>.Failure(member.Error!);
+    }
 }

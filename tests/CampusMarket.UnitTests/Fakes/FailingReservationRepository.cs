@@ -14,6 +14,9 @@ internal sealed class FailingReservationRepository(IReservationRepository inner)
 
     public Error? UpdateError { get; set; }
 
+    /// <summary>Returns a reservation that does not belong to the requested listing.</summary>
+    public Reservation? ActiveByListingOverride { get; set; }
+
     public Task<Result> AddAsync(Reservation reservation, CancellationToken cancellationToken = default)
         => AddError is null
             ? inner.AddAsync(reservation, cancellationToken)
@@ -23,7 +26,9 @@ internal sealed class FailingReservationRepository(IReservationRepository inner)
         => inner.GetByIdAsync(id, cancellationToken);
 
     public Task<Result<Reservation>> GetActiveByListingIdAsync(Guid listingId, CancellationToken cancellationToken = default)
-        => inner.GetActiveByListingIdAsync(listingId, cancellationToken);
+        => ActiveByListingOverride is null
+            ? inner.GetActiveByListingIdAsync(listingId, cancellationToken)
+            : Task.FromResult(Result<Reservation>.Success(ActiveByListingOverride));
 
     public Task<IReadOnlyList<Reservation>> GetByBuyerIdAsync(Guid buyerId, CancellationToken cancellationToken = default)
         => inner.GetByBuyerIdAsync(buyerId, cancellationToken);

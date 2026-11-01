@@ -121,6 +121,17 @@ public class GetListingsHandlerTests
     }
 
     [Fact]
+    public async Task HandleAsync_CapsPageSizeAtTheMaximum()
+    {
+        await AddActiveAsync("Only one", Category.Other, 10m);
+
+        var result = await _handler.HandleAsync(Query(pageSize: 1000));
+
+        Assert.Equal(GetListingsHandler.MaxPageSize, result.Value.PageSize);
+        Assert.Single(result.Value.Items);
+    }
+
+    [Fact]
     public async Task Response_MapsEachListingToASummary()
     {
         var book = await AddActiveAsync("Book", Category.Textbooks, 30m);

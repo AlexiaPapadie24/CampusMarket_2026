@@ -4,7 +4,7 @@ namespace CampusMarket.Api.Domain.Reservations;
 
 /// <summary>
 /// Persistence abstraction for the Reservation aggregate.
-/// Implemented in memory for now; EF Core + SQLite later (Infrastructure teammate).
+/// Implemented in memory and in EF Core + SQLite (`Infrastructure/Ef`).
 /// </summary>
 public interface IReservationRepository
 {

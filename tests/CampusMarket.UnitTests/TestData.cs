@@ -55,8 +55,8 @@ internal static class TestData
                 break;
             case ListingStatus.Sold:
                 listing.Publish();
-                listing.Reserve(OtherBuyerId, Now);
-                listing.MarkSold(listing.AskingPrice);
+                var reservation = listing.Reserve(OtherBuyerId, Now).Value;
+                listing.MarkSold(reservation, listing.AskingPrice);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(status), status, "Unknown listing status.");

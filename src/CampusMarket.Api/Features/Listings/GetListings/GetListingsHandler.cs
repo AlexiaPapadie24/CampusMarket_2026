@@ -9,6 +9,7 @@ public sealed class GetListingsHandler : IQueryHandler<GetListingsQuery, GetList
 {
     private const int DefaultPage = 1;
     private const int DefaultPageSize = 20;
+    public const int MaxPageSize = 100;
 
     private readonly IListingRepository _listings;
 
@@ -17,7 +18,9 @@ public sealed class GetListingsHandler : IQueryHandler<GetListingsQuery, GetList
     public async Task<Result<GetListingsResponse>> HandleAsync(GetListingsQuery query, CancellationToken cancellationToken = default)
     {
         var page = query.Page < 1 ? DefaultPage : query.Page;
-        var pageSize = query.PageSize < 1 ? DefaultPageSize : query.PageSize;
+        var pageSize = query.PageSize < 1
+            ? DefaultPageSize
+            : Math.Min(query.PageSize, MaxPageSize);
 
         var all = await _listings.GetAllAsync(cancellationToken);
 

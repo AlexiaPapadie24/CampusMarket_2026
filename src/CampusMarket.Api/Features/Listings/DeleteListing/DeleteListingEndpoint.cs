@@ -6,7 +6,7 @@ namespace CampusMarket.Api.Features.Listings.DeleteListing;
 
 public static class DeleteListingEndpoint
 {
-    // DELETE /api/listings/{id}
+    // DELETE /api/v1/listings/{id}
     public static RouteGroupBuilder MapDeleteListingEndpoint(this RouteGroupBuilder group)
     {
         group.MapDelete("{id:guid}", HandleAsync);

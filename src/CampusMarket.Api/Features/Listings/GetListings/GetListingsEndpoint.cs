@@ -8,7 +8,7 @@ public static class GetListingsEndpoint
     private const int DefaultPage = 1;
     private const int DefaultPageSize = 20;
 
-    // GET /api/listings?category=&minPrice=&maxPrice=&page=&pageSize=
+    // GET /api/v1/listings?category=&minPrice=&maxPrice=&page=&pageSize=
     public static RouteGroupBuilder MapGetListingsEndpoint(this RouteGroupBuilder group)
     {
         group.MapGet("", HandleAsync);

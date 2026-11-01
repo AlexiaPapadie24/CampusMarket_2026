@@ -24,7 +24,7 @@ public class CreateMemberHandlerTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal("Ana Gomez", result.Value.Name);
-        Assert.Equal("ana@campus.edu", result.Value.Email.Value);
+        Assert.Equal("ana@campus.edu", result.Value.Email);
 
         var stored = await _members.GetByIdAsync(result.Value.Id);
         Assert.True(stored.IsSuccess);

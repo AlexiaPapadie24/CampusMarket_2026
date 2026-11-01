@@ -6,7 +6,7 @@ namespace CampusMarket.Api.Features.Listings.GetListingById;
 
 public static class GetListingByIdEndpoint
 {
-    // GET /api/listings/{id}
+    // GET /api/v1/listings/{id}
     public static RouteGroupBuilder MapGetListingByIdEndpoint(this RouteGroupBuilder group)
     {
         group.MapGet("{id:guid}", HandleAsync);

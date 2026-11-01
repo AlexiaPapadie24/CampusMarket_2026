@@ -6,7 +6,7 @@ namespace CampusMarket.Api.Features.Listings.CreateListing;
 
 public static class CreateListingEndpoint
 {
-    // POST /api/listings
+    // POST /api/v1/listings
     public static RouteGroupBuilder MapCreateListingEndpoint(this RouteGroupBuilder group)
     {
         group.MapPost("", HandleAsync);
@@ -31,7 +31,7 @@ public static class CreateListingEndpoint
         var result = await handler.HandleAsync(command, cancellationToken);
 
         if (result.IsSuccess)
-            return TypedResults.Created($"/api/listings/{result.Value.Id}", result.Value);
+            return TypedResults.Created(ApiRoutes.For($"/listings/{result.Value.Id}"), result.Value);
 
         var error = result.Error!;
         var payload = new ErrorPayload(error.Code, error.Message);

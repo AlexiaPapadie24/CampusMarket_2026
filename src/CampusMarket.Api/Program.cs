@@ -37,8 +37,8 @@ builder.Services.AddListingsHandlers();
 var app = builder.Build();
 
 // Feature endpoints (one vertical slice each, endpoints hold no logic).
-app.MapMembersEndpoints();       // group /api/members: CreateMember, GetMemberById, GetMembers, UpdateMember, DeleteMember
-app.MapListingsEndpoints();      // group /api/listings: CreateListing, GetListings, GetListingById, UpdateListing, DeleteListing, PublishListing
+app.MapMembersEndpoints();       // group /api/v1/members: CreateMember, GetMemberById, GetMembers, UpdateMember, DeleteMember
+app.MapListingsEndpoints();      // group /api/v1/listings: CreateListing, GetListings, GetListingById, UpdateListing, DeleteListing, PublishListing
 app.MapReserveListingEndpoint();
 
 app.Run();

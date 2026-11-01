@@ -6,7 +6,7 @@ namespace CampusMarket.Api.Features.Listings.UpdateListing;
 
 public static class UpdateListingEndpoint
 {
-    // PUT /api/listings/{id}
+    // PUT /api/v1/listings/{id}
     public static RouteGroupBuilder MapUpdateListingEndpoint(this RouteGroupBuilder group)
     {
         group.MapPut("{id:guid}", HandleAsync);
