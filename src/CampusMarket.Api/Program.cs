@@ -34,7 +34,7 @@ app.MapMembersEndpoints();       // group /api/v1/members: CreateMember, GetMemb
 app.MapListingsEndpoints();      // group /api/v1/listings: CreateListing, GetListings, GetListingById, UpdateListing, DeleteListing, PublishListing
 app.MapReserveListingEndpoint();
 
-app.Run();
+await app.RunAsync();
 
 /// <summary>Exposed so the integration tests can use WebApplicationFactory.</summary>
 public partial class Program;
