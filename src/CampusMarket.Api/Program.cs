@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 using CampusMarket.Api.Features.Listings;
 using CampusMarket.Api.Features.Members.CreateMember;
@@ -8,6 +9,8 @@ using CampusMarket.Api.Features.Members.GetMembers;
 using CampusMarket.Api.Features.Members.UpdateMember;
 using CampusMarket.Api.Features.Reservations.ReserveListing;
 using CampusMarket.Api.Infrastructure;
+
+[assembly: InternalsVisibleTo("CampusMarket.IntegrationTests")]
 
 var builder = WebApplication.CreateBuilder(args);
 
