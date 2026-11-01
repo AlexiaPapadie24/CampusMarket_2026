@@ -2,8 +2,8 @@ using System.Collections.Concurrent;
 using CampusMarket.Api.Common;
 using CampusMarket.Api.Domain;
 using CampusMarket.Api.Domain.ValueObjects;
+using FluentAssertions;
 using Xunit;
-
 namespace CampusMarket.UnitTests.Domain;
 
 public class ListingTests
@@ -25,25 +25,25 @@ public class ListingTests
     // ---------- Creation and validation ----------
 
     [Fact]
-    public void CreateDraft_Valid_StartsAsDraftWithVersionOne()
+    public void Given_Listing_When_CreatingDraft_Then_ValidStartsAsDraftWithVersionOne()
     {
         var seller = Guid.NewGuid();
 
         var result = Create(seller, "  Calculus book  ");
 
-        Assert.True(result.IsSuccess);
+        (result.IsSuccess).Should().BeTrue();
         var listing = result.Value;
-        Assert.NotEqual(Guid.Empty, listing.Id);
-        Assert.Equal(seller, listing.SellerId);
-        Assert.Equal("Calculus book", listing.Title);
-        Assert.Equal(ListingStatus.Draft, listing.Status);
-        Assert.Equal(1, listing.Version);
-        Assert.Null(listing.SoldPrice);
-        Assert.Empty(listing.Reservations);
+        (listing.Id).Should().NotBe(Guid.Empty);
+        (listing.SellerId).Should().Be(seller);
+        (listing.Title).Should().Be("Calculus book");
+        (listing.Status).Should().Be(ListingStatus.Draft);
+        (listing.Version).Should().Be(1);
+        (listing.SoldPrice).Should().BeNull();
+        (listing.Reservations).Should().BeEmpty();
     }
 
     [Fact]
-    public void CreateDraft_RejectsEmptySeller()
+    public void Given_Listing_When_CreatingDraft_Then_RejectsEmptySeller()
         => ResultAssert.Failed(Create(sellerId: Guid.Empty), ErrorType.Validation, "Listing.SellerRequired");
 
     [Theory]
@@ -51,11 +51,11 @@ public class ListingTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("ab")]
-    public void CreateDraft_RejectsInvalidTitle(string? title)
+    public void Given_Listing_When_CreatingDraft_Then_RejectsInvalidTitle(string? title)
         => ResultAssert.Failed(Create(title: title), ErrorType.Validation, "Listing.TitleInvalid");
 
     [Fact]
-    public void CreateDraft_RejectsTooLongTitle()
+    public void Given_Listing_When_CreatingDraft_Then_RejectsTooLongTitle()
         => ResultAssert.Failed(
             Create(title: new string('a', Listing.MaxTitleLength + 1)),
             ErrorType.Validation, "Listing.TitleInvalid");
@@ -63,57 +63,57 @@ public class ListingTests
     [Theory]
     [InlineData(3)]
     [InlineData(100)]
-    public void CreateDraft_AcceptsTitleLengthBoundaries(int length)
-        => Assert.True(Create(title: new string('a', length)).IsSuccess);
+    public void Given_Listing_When_CreatingDraft_Then_AcceptsTitleLengthBoundaries(int length)
+        => (Create(title: new string('a', length)).IsSuccess).Should().BeTrue();
 
     [Fact]
-    public void CreateDraft_RejectsZeroAskingPrice()
+    public void Given_Listing_When_CreatingDraft_Then_RejectsZeroAskingPrice()
         => ResultAssert.Failed(Create(asking: 0m), ErrorType.Validation, "Listing.AskingPriceInvalid");
 
     [Fact]
-    public void CreateDraft_RejectsZeroOriginalPrice()
+    public void Given_Listing_When_CreatingDraft_Then_RejectsZeroOriginalPrice()
         => ResultAssert.Failed(Create(original: 0m), ErrorType.Validation, "Listing.OriginalPriceInvalid");
 
     [Theory]
     [InlineData(-1)]
     [InlineData(601)]
-    public void CreateDraft_RejectsAgeOutOfRange(int age)
+    public void Given_Listing_When_CreatingDraft_Then_RejectsAgeOutOfRange(int age)
         => ResultAssert.Failed(Create(age: age), ErrorType.Validation, "Listing.AgeInvalid");
 
     [Theory]
     [InlineData(0)]
     [InlineData(600)]
-    public void CreateDraft_AcceptsAgeBoundaries(int age)
-        => Assert.True(Create(age: age).IsSuccess);
+    public void Given_Listing_When_CreatingDraft_Then_AcceptsAgeBoundaries(int age)
+        => (Create(age: age).IsSuccess).Should().BeTrue();
 
     [Fact]
-    public void CreateDraft_RejectsUndefinedCategory()
+    public void Given_Listing_When_CreatingDraft_Then_RejectsUndefinedCategory()
         => ResultAssert.Failed(Create(category: (Category)99), ErrorType.Validation, "Listing.CategoryInvalid");
 
     [Fact]
-    public void CreateDraft_RejectsUndefinedCondition()
+    public void Given_Listing_When_CreatingDraft_Then_RejectsUndefinedCondition()
         => ResultAssert.Failed(Create(condition: (Condition)99), ErrorType.Validation, "Listing.ConditionInvalid");
 
     // ---------- R1: Publish ----------
 
     [Fact]
-    public void Publish_Draft_BecomesActive_AndIncrementsVersion()
+    public void Given_Listing_When_Publishing_Then_DraftBecomesActiveAndIncrementsVersion()
     {
         var listing = TestData.Draft(Guid.NewGuid());
         var before = listing.Version;
 
         var result = listing.Publish();
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(ListingStatus.Active, listing.Status);
-        Assert.Equal(before + 1, listing.Version);
+        (result.IsSuccess).Should().BeTrue();
+        (listing.Status).Should().Be(ListingStatus.Active);
+        (listing.Version).Should().Be(before + 1);
     }
 
     [Theory]
     [InlineData(ListingStatus.Active)]
     [InlineData(ListingStatus.Reserved)]
     [InlineData(ListingStatus.Sold)]
-    public void Publish_NonDraft_FailsWithNotDraft_AndKeepsState(ListingStatus status)
+    public void Given_Listing_When_Publishing_Then_NonDraftFailsWithNotDraftAndKeepsState(ListingStatus status)
     {
         var listing = TestData.InStatus(Guid.NewGuid(), status);
         var version = listing.Version;
@@ -121,14 +121,14 @@ public class ListingTests
         var result = listing.Publish();
 
         ResultAssert.Failed(result, ErrorType.Validation, "Listing.NotDraft");
-        Assert.Equal(status, listing.Status);
-        Assert.Equal(version, listing.Version);
+        (listing.Status).Should().Be(status);
+        (listing.Version).Should().Be(version);
     }
 
     // ---------- R2, R3, R4: Reserve ----------
 
     [Fact]
-    public void Reserve_Active_CreatesReservationHoldingTheListing()
+    public void Given_Listing_When_Reserving_Then_ActiveCreatesReservationHoldingTheListing()
     {
         var seller = Guid.NewGuid();
         var buyer = Guid.NewGuid();
@@ -137,23 +137,23 @@ public class ListingTests
 
         var result = listing.Reserve(buyer, Now);
 
-        Assert.True(result.IsSuccess);
+        (result.IsSuccess).Should().BeTrue();
         var reservation = result.Value;
-        Assert.Equal(ListingStatus.Reserved, listing.Status);
-        Assert.Equal(before + 1, listing.Version);
-        Assert.Equal(listing.Id, reservation.ListingId);
-        Assert.Equal(buyer, reservation.BuyerId);
-        Assert.Equal(ReservationStatus.Active, reservation.Status);
-        Assert.Equal(Now, reservation.CreatedAt);
-        Assert.Equal(Now.AddHours(48), reservation.ExpiresAt);
-        Assert.Same(reservation, Assert.Single(listing.Reservations));
-        Assert.Same(reservation, listing.CurrentReservation);
+        (listing.Status).Should().Be(ListingStatus.Reserved);
+        (listing.Version).Should().Be(before + 1);
+        (reservation.ListingId).Should().Be(listing.Id);
+        (reservation.BuyerId).Should().Be(buyer);
+        (reservation.Status).Should().Be(ReservationStatus.Active);
+        (reservation.CreatedAt).Should().Be(Now);
+        (reservation.ExpiresAt).Should().Be(Now.AddHours(48));
+        ((listing.Reservations).Should().ContainSingle().Which).Should().BeSameAs(reservation);
+        (listing.CurrentReservation).Should().BeSameAs(reservation);
     }
 
     [Theory]
     [InlineData(ListingStatus.Draft)]
     [InlineData(ListingStatus.Reserved)]
-    public void Reserve_NotActive_FailsWithNotAvailable(ListingStatus status)
+    public void Given_Listing_When_Reserving_Then_NotActiveFailsWithNotAvailable(ListingStatus status)
     {
         var listing = TestData.InStatus(Guid.NewGuid(), status);
         var reservationsBefore = listing.Reservations.Count;
@@ -162,24 +162,24 @@ public class ListingTests
         var result = listing.Reserve(Guid.NewGuid(), Now);
 
         ResultAssert.Failed(result, ErrorType.Conflict, "Listing.NotAvailable");
-        Assert.Equal(status, listing.Status);
-        Assert.Equal(version, listing.Version);
-        Assert.Equal(reservationsBefore, listing.Reservations.Count);
+        (listing.Status).Should().Be(status);
+        (listing.Version).Should().Be(version);
+        (listing.Reservations.Count).Should().Be(reservationsBefore);
     }
 
     [Fact]
-    public void Reserve_Sold_FailsWithSold()
+    public void Given_Listing_When_Reserving_Then_SoldFailsWithSold()
     {
         var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Sold);
 
         var result = listing.Reserve(Guid.NewGuid(), Now);
 
         ResultAssert.Failed(result, ErrorType.Conflict, "Listing.Sold");
-        Assert.Equal(ListingStatus.Sold, listing.Status);
+        (listing.Status).Should().Be(ListingStatus.Sold);
     }
 
     [Fact]
-    public void Reserve_OwnListing_FailsWithOwnListing_AndKeepsState()
+    public void Given_Listing_When_Reserving_Then_OwnListingFailsWithOwnListingAndKeepsState()
     {
         var seller = Guid.NewGuid();
         var listing = TestData.InStatus(seller, ListingStatus.Active);
@@ -188,39 +188,38 @@ public class ListingTests
         var result = listing.Reserve(seller, Now);
 
         ResultAssert.Failed(result, ErrorType.Validation, "Reservation.OwnListing");
-        Assert.Equal(ListingStatus.Active, listing.Status);
-        Assert.Equal(version, listing.Version);
-        Assert.Empty(listing.Reservations);
+        (listing.Status).Should().Be(ListingStatus.Active);
+        (listing.Version).Should().Be(version);
+        (listing.Reservations).Should().BeEmpty();
     }
 
     [Fact]
-    public void Reserve_ConcurrentAttempts_ExactlyOneWins()
+    public void Given_Listing_When_Reserving_Then_ConcurrentAttemptsExactlyOneWins()
     {
         var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Active);
         var results = new ConcurrentBag<Result<Reservation>>();
 
         Parallel.For(0, 20, _ => results.Add(listing.Reserve(Guid.NewGuid(), Now)));
 
-        Assert.Single(results, result => result.IsSuccess);
-        Assert.Equal(ListingStatus.Reserved, listing.Status);
-        Assert.Single(listing.Reservations);
+        (results).Should().ContainSingle(result => result.IsSuccess);
+        (listing.Status).Should().Be(ListingStatus.Reserved);
+        (listing.Reservations).Should().ContainSingle();
     }
 
     [Fact]
-    public void Reservations_CannotBeModifiedFromOutside()
+    public void Given_Listing_When_Executing_Then_CannotBeModifiedFromOutside()
     {
         var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Active);
         var reservation = listing.Reserve(Guid.NewGuid(), Now).Value;
 
-        Assert.False(listing.Reservations is List<Reservation>);
-        Assert.Throws<NotSupportedException>(
-            () => ((IList<Reservation>)listing.Reservations).Add(reservation));
+        (listing.Reservations is List<Reservation>).Should().BeFalse();
+        ((Action)(() => ((IList<Reservation>)listing.Reservations).Add(reservation))).Should().Throw<NotSupportedException>();
     }
 
     // ---------- CancelReservation / ExpireReservation ----------
 
     [Fact]
-    public void CancelReservation_Reserved_ReturnsToActive_AndCancelsReservation()
+    public void Given_Listing_When_CancellingReservation_Then_ReservedReturnsToActiveAndCancelsReservation()
     {
         var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Reserved);
         var reservation = listing.CurrentReservation!;
@@ -228,14 +227,14 @@ public class ListingTests
 
         var result = listing.CancelReservation(reservation);
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(ListingStatus.Active, listing.Status);
-        Assert.Equal(ReservationStatus.Cancelled, reservation.Status);
-        Assert.Equal(before + 1, listing.Version);
+        (result.IsSuccess).Should().BeTrue();
+        (listing.Status).Should().Be(ListingStatus.Active);
+        (reservation.Status).Should().Be(ReservationStatus.Cancelled);
+        (listing.Version).Should().Be(before + 1);
     }
 
     [Fact]
-    public void ExpireReservation_Reserved_ReturnsToActive_AndExpiresReservation()
+    public void Given_Listing_When_ExpiringReservation_Then_ReservedReturnsToActiveAndExpiresReservation()
     {
         var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Reserved);
         var reservation = listing.CurrentReservation!;
@@ -243,14 +242,14 @@ public class ListingTests
 
         var result = listing.ExpireReservation(reservation, Now.AddHours(Reservation.LifetimeHours));
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(ListingStatus.Active, listing.Status);
-        Assert.Equal(ReservationStatus.Expired, reservation.Status);
-        Assert.Equal(before + 1, listing.Version);
+        (result.IsSuccess).Should().BeTrue();
+        (listing.Status).Should().Be(ListingStatus.Active);
+        (reservation.Status).Should().Be(ReservationStatus.Expired);
+        (listing.Version).Should().Be(before + 1);
     }
 
     [Fact]
-    public void ExpireReservation_BeforeExpiry_FailsWithNotExpired_AndKeepsReserved()
+    public void Given_Listing_When_ExpiringReservation_Then_BeforeExpiryFailsWithNotExpiredAndKeepsReserved()
     {
         var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Reserved);
         var reservation = listing.CurrentReservation!;
@@ -258,12 +257,12 @@ public class ListingTests
         var result = listing.ExpireReservation(reservation, Now.AddHours(Reservation.LifetimeHours - 1));
 
         ResultAssert.Failed(result, ErrorType.Conflict, "Reservation.NotExpired");
-        Assert.Equal(ListingStatus.Reserved, listing.Status);
-        Assert.Equal(ReservationStatus.Active, reservation.Status);
+        (listing.Status).Should().Be(ListingStatus.Reserved);
+        (reservation.Status).Should().Be(ReservationStatus.Active);
     }
 
     [Fact]
-    public void ExpireReservation_ReservationFromAnotherListing_FailsWithNotActive()
+    public void Given_Listing_When_ExpiringReservation_Then_ReservationFromAnotherListingFailsWithNotActive()
     {
         var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Reserved);
         var other = TestData.InStatus(Guid.NewGuid(), ListingStatus.Reserved).CurrentReservation!;
@@ -271,11 +270,11 @@ public class ListingTests
         var result = listing.ExpireReservation(other, Now.AddHours(Reservation.LifetimeHours));
 
         ResultAssert.Failed(result, ErrorType.Conflict, "Reservation.NotActive");
-        Assert.Equal(ListingStatus.Reserved, listing.Status);
+        (listing.Status).Should().Be(ListingStatus.Reserved);
     }
 
     [Fact]
-    public void CancelReservation_ReservationFromAnotherListing_FailsWithNotActive()
+    public void Given_Listing_When_CancellingReservation_Then_ReservationFromAnotherListingFailsWithNotActive()
     {
         var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Reserved);
         var other = TestData.InStatus(Guid.NewGuid(), ListingStatus.Reserved).CurrentReservation!;
@@ -283,11 +282,11 @@ public class ListingTests
         var result = listing.CancelReservation(other);
 
         ResultAssert.Failed(result, ErrorType.Conflict, "Reservation.NotActive");
-        Assert.Equal(ListingStatus.Reserved, listing.Status);
+        (listing.Status).Should().Be(ListingStatus.Reserved);
     }
 
     [Fact]
-    public void CancelReservation_AlreadyCancelledReservation_FailsWithNotActive()
+    public void Given_Listing_When_CancellingReservation_Then_AlreadyCancelledReservationFailsWithNotActive()
     {
         var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Reserved);
         var stale = listing.CurrentReservation!;
@@ -297,27 +296,27 @@ public class ListingTests
         var result = listing.CancelReservation(stale);
 
         ResultAssert.Failed(result, ErrorType.Conflict, "Reservation.NotActive");
-        Assert.Equal(ListingStatus.Reserved, listing.Status);
+        (listing.Status).Should().Be(ListingStatus.Reserved);
     }
 
     [Theory]
     [InlineData(ListingStatus.Draft)]
     [InlineData(ListingStatus.Active)]
     [InlineData(ListingStatus.Sold)]
-    public void CancelReservation_NotReserved_FailsWithNotReserved(ListingStatus status)
+    public void Given_Listing_When_CancellingReservation_Then_NotReservedFailsWithNotReserved(ListingStatus status)
     {
         var listing = TestData.InStatus(Guid.NewGuid(), status);
         var reservation = TestData.InStatus(Guid.NewGuid(), ListingStatus.Reserved).CurrentReservation!;
 
         ResultAssert.Failed(listing.CancelReservation(reservation), ErrorType.Conflict, "Listing.NotReserved");
-        Assert.Equal(status, listing.Status);
+        (listing.Status).Should().Be(status);
     }
 
     [Theory]
     [InlineData(ListingStatus.Draft)]
     [InlineData(ListingStatus.Active)]
     [InlineData(ListingStatus.Sold)]
-    public void ExpireReservation_NotReserved_FailsWithNotReserved(ListingStatus status)
+    public void Given_Listing_When_ExpiringReservation_Then_NotReservedFailsWithNotReserved(ListingStatus status)
     {
         var listing = TestData.InStatus(Guid.NewGuid(), status);
         var reservation = TestData.InStatus(Guid.NewGuid(), ListingStatus.Reserved).CurrentReservation!;
@@ -325,13 +324,13 @@ public class ListingTests
         ResultAssert.Failed(
             listing.ExpireReservation(reservation, Now.AddHours(Reservation.LifetimeHours)),
             ErrorType.Conflict, "Listing.NotReserved");
-        Assert.Equal(status, listing.Status);
+        (listing.Status).Should().Be(status);
     }
 
     // ---------- MarkSold ----------
 
     [Fact]
-    public void MarkSold_Reserved_BecomesSold_RecordsPriceAndCompletesReservation()
+    public void Given_Listing_When_MarkingSold_Then_ReservedBecomesSoldRecordsPriceAndCompletesReservation()
     {
         var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Reserved);
         var reservation = listing.CurrentReservation!;
@@ -339,30 +338,30 @@ public class ListingTests
 
         var result = listing.MarkSold(reservation, M(90m));
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(ListingStatus.Sold, listing.Status);
-        Assert.Equal(90m, listing.SoldPrice!.Amount);
-        Assert.Equal(ReservationStatus.Completed, reservation.Status);
-        Assert.Equal(before + 1, listing.Version);
+        (result.IsSuccess).Should().BeTrue();
+        (listing.Status).Should().Be(ListingStatus.Sold);
+        (listing.SoldPrice!.Amount).Should().Be(90m);
+        (reservation.Status).Should().Be(ReservationStatus.Completed);
+        (listing.Version).Should().Be(before + 1);
     }
 
     [Theory]
     [InlineData(ListingStatus.Draft)]
     [InlineData(ListingStatus.Active)]
     [InlineData(ListingStatus.Sold)]
-    public void MarkSold_NotReserved_FailsWithNotReserved(ListingStatus status)
+    public void Given_Listing_When_MarkingSold_Then_NotReservedFailsWithNotReserved(ListingStatus status)
     {
         var listing = TestData.InStatus(Guid.NewGuid(), status);
         var reservation = TestData.InStatus(Guid.NewGuid(), ListingStatus.Reserved).CurrentReservation!;
         var soldPriceBefore = listing.SoldPrice;
 
         ResultAssert.Failed(listing.MarkSold(reservation, M(90m)), ErrorType.Conflict, "Listing.NotReserved");
-        Assert.Equal(status, listing.Status);
-        Assert.Equal(soldPriceBefore, listing.SoldPrice);
+        (listing.Status).Should().Be(status);
+        (listing.SoldPrice).Should().Be(soldPriceBefore);
     }
 
     [Fact]
-    public void MarkSold_ReservationFromAnotherListing_FailsWithNotActive()
+    public void Given_Listing_When_MarkingSold_Then_ReservationFromAnotherListingFailsWithNotActive()
     {
         var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Reserved);
         var other = TestData.InStatus(Guid.NewGuid(), ListingStatus.Reserved).CurrentReservation!;
@@ -370,11 +369,11 @@ public class ListingTests
         var result = listing.MarkSold(other, M(90m));
 
         ResultAssert.Failed(result, ErrorType.Conflict, "Reservation.NotActive");
-        Assert.Equal(ListingStatus.Reserved, listing.Status);
+        (listing.Status).Should().Be(ListingStatus.Reserved);
     }
 
     [Fact]
-    public void MarkSold_AlreadyCancelledReservation_FailsWithNotActive()
+    public void Given_Listing_When_MarkingSold_Then_AlreadyCancelledReservationFailsWithNotActive()
     {
         var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Reserved);
         var stale = listing.CurrentReservation!;
@@ -384,19 +383,19 @@ public class ListingTests
         var result = listing.MarkSold(stale, M(90m));
 
         ResultAssert.Failed(result, ErrorType.Conflict, "Reservation.NotActive");
-        Assert.Equal(ListingStatus.Reserved, listing.Status);
+        (listing.Status).Should().Be(ListingStatus.Reserved);
     }
 
     [Fact]
-    public void MarkSold_RejectsZeroPrice_AndKeepsReserved()
+    public void Given_Listing_When_MarkingSold_Then_RejectsZeroPriceAndKeepsReserved()
     {
         var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Reserved);
         var reservation = listing.CurrentReservation!;
 
         ResultAssert.Failed(listing.MarkSold(reservation, Money.Zero), ErrorType.Validation, "Listing.SoldPriceInvalid");
-        Assert.Equal(ListingStatus.Reserved, listing.Status);
-        Assert.Equal(ReservationStatus.Active, reservation.Status);
-        Assert.Null(listing.SoldPrice);
+        (listing.Status).Should().Be(ListingStatus.Reserved);
+        (reservation.Status).Should().Be(ReservationStatus.Active);
+        (listing.SoldPrice).Should().BeNull();
     }
 
     // ---------- Update / editable ----------
@@ -406,18 +405,18 @@ public class ListingTests
     [InlineData(ListingStatus.Active, true)]
     [InlineData(ListingStatus.Reserved, false)]
     [InlineData(ListingStatus.Sold, false)]
-    public void IsEditable_DependsOnStatus(ListingStatus status, bool expected)
+    public void Given_Listing_When_Executing_Then_DependsOnStatus(ListingStatus status, bool expected)
     {
         var listing = TestData.InStatus(Guid.NewGuid(), status);
 
-        Assert.Equal(expected, listing.IsEditable);
-        Assert.Equal(expected, listing.EnsureEditable().IsSuccess);
+        (listing.IsEditable).Should().Be(expected);
+        (listing.EnsureEditable().IsSuccess).Should().Be(expected);
     }
 
     [Theory]
     [InlineData(ListingStatus.Draft)]
     [InlineData(ListingStatus.Active)]
-    public void Update_EditableListing_ChangesFields_AndIncrementsVersion(ListingStatus status)
+    public void Given_Listing_When_Updating_Then_EditableListingChangesFieldsAndIncrementsVersion(ListingStatus status)
     {
         var seller = Guid.NewGuid();
         var listing = TestData.InStatus(seller, status);
@@ -425,25 +424,25 @@ public class ListingTests
 
         var result = listing.Update("  New title ", Category.Laptops, Condition.Worn, M(80m), M(250m), 24);
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal("New title", listing.Title);
-        Assert.Equal(Category.Laptops, listing.Category);
-        Assert.Equal(Condition.Worn, listing.Condition);
-        Assert.Equal(80m, listing.AskingPrice.Amount);
-        Assert.Equal(250m, listing.OriginalPrice.Amount);
-        Assert.Equal(24, listing.AgeInMonths);
-        Assert.Equal(before + 1, listing.Version);
+        (result.IsSuccess).Should().BeTrue();
+        (listing.Title).Should().Be("New title");
+        (listing.Category).Should().Be(Category.Laptops);
+        (listing.Condition).Should().Be(Condition.Worn);
+        (listing.AskingPrice.Amount).Should().Be(80m);
+        (listing.OriginalPrice.Amount).Should().Be(250m);
+        (listing.AgeInMonths).Should().Be(24);
+        (listing.Version).Should().Be(before + 1);
 
         // Seller, status and sold price can never change through Update.
-        Assert.Equal(seller, listing.SellerId);
-        Assert.Equal(status, listing.Status);
-        Assert.Null(listing.SoldPrice);
+        (listing.SellerId).Should().Be(seller);
+        (listing.Status).Should().Be(status);
+        (listing.SoldPrice).Should().BeNull();
     }
 
     [Theory]
     [InlineData(ListingStatus.Reserved)]
     [InlineData(ListingStatus.Sold)]
-    public void Update_ReservedOrSold_FailsWithNotEditable_AndKeepsFields(ListingStatus status)
+    public void Given_Listing_When_Updating_Then_ReservedOrSoldFailsWithNotEditableAndKeepsFields(ListingStatus status)
     {
         var listing = TestData.InStatus(Guid.NewGuid(), status);
         var title = listing.Title;
@@ -452,12 +451,12 @@ public class ListingTests
         var result = listing.Update("New title", Category.Laptops, Condition.Worn, M(80m), M(250m), 24);
 
         ResultAssert.Failed(result, ErrorType.Conflict, "Listing.NotEditable");
-        Assert.Equal(title, listing.Title);
-        Assert.Equal(version, listing.Version);
+        (listing.Title).Should().Be(title);
+        (listing.Version).Should().Be(version);
     }
 
     [Fact]
-    public void Update_InvalidData_FailsAndKeepsState()
+    public void Given_Listing_When_Updating_Then_InvalidDataFailsAndKeepsState()
     {
         var listing = TestData.Draft(Guid.NewGuid());
         var version = listing.Version;
@@ -465,12 +464,12 @@ public class ListingTests
         var result = listing.Update("", Category.Laptops, Condition.Worn, M(80m), M(250m), 24);
 
         ResultAssert.Failed(result, ErrorType.Validation, "Listing.TitleInvalid");
-        Assert.Equal("Calculus book", listing.Title);
-        Assert.Equal(version, listing.Version);
+        (listing.Title).Should().Be("Calculus book");
+        (listing.Version).Should().Be(version);
     }
 
     [Fact]
-    public void Update_RejectsZeroOriginalPrice_AndKeepsState()
+    public void Given_Listing_When_Updating_Then_RejectsZeroOriginalPriceAndKeepsState()
     {
         var listing = TestData.Draft(Guid.NewGuid());
         var version = listing.Version;
@@ -478,25 +477,25 @@ public class ListingTests
         var result = listing.Update("New title", Category.Laptops, Condition.Worn, M(80m), Money.Zero, 24);
 
         ResultAssert.Failed(result, ErrorType.Validation, "Listing.OriginalPriceInvalid");
-        Assert.Equal("Calculus book", listing.Title);
-        Assert.Equal(version, listing.Version);
+        (listing.Title).Should().Be("Calculus book");
+        (listing.Version).Should().Be(version);
     }
 
     // ---------- Version (R8 token) ----------
 
     [Fact]
-    public void Version_IncrementsOnEveryStateChange()
+    public void Given_Listing_When_ChangingState_Then_IncrementsOnEveryStateChange()
     {
         var listing = TestData.Draft(Guid.NewGuid());
-        Assert.Equal(1, listing.Version);
+        (listing.Version).Should().Be(1);
 
         listing.Publish();
-        Assert.Equal(2, listing.Version);
+        (listing.Version).Should().Be(2);
 
         var reservation = listing.Reserve(Guid.NewGuid(), Now).Value;
-        Assert.Equal(3, listing.Version);
+        (listing.Version).Should().Be(3);
 
         listing.MarkSold(reservation, M(90m));
-        Assert.Equal(4, listing.Version);
+        (listing.Version).Should().Be(4);
     }
 }

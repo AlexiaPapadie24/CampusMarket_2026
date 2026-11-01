@@ -1,19 +1,24 @@
+using CampusMarket.Api.Common.Cqrs;
+using Microsoft.AspNetCore.Http.HttpResults;
+
 namespace CampusMarket.Api.Features.Members.GetMembers;
 
 public static class GetMembersEndpoint
 {
-    public static IEndpointRouteBuilder MapGetMembersEndpoint(this IEndpointRouteBuilder app)
+    // GET /api/v1/members
+    public static RouteGroupBuilder MapGetMembersEndpoint(this RouteGroupBuilder group)
     {
-        app.MapGet("", async (
-            GetMembersHandler handler,
-            CancellationToken cancellationToken) =>
-        {
-            var query = new GetMembersQuery();
-            var members = await handler.HandleAsync(query, cancellationToken);
+        group.MapGet("", HandleAsync);
+        return group;
+    }
 
-            return Results.Ok(members);
-        });
+    private static async Task<Ok<IReadOnlyList<MemberSummary>>> HandleAsync(
+        IQueryHandler<GetMembersQuery, IReadOnlyList<MemberSummary>> handler,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetMembersQuery();
+        var result = await handler.HandleAsync(query, cancellationToken);
 
-        return app;
+        return TypedResults.Ok(result.Value);
     }
 }

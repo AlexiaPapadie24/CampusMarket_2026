@@ -1,86 +1,103 @@
 using CampusMarket.Api.Features.Members;
+using FluentAssertions;
 using Xunit;
 
 namespace CampusMarket.UnitTests.Features.Members;
 
-public class MemberValidationTests
+public sealed class MemberValidationTests
 {
     [Fact]
-    public void Validate_ReturnsNoErrors_WhenNameAndEmailAreValid()
+    public void Given_ValidNameAndEmail_When_Validating_Then_ReturnsNoErrors()
     {
+        // Act
         var errors = MemberValidation.Validate("Ana Gomez", "ana@campus.edu");
 
-        Assert.Empty(errors);
+        // Assert
+        errors.Should().BeEmpty();
     }
 
     [Fact]
-    public void Validate_ReturnsNoErrors_AtTheMaximumLengths()
+    public void Given_MaximumLengths_When_Validating_Then_ReturnsNoErrors()
     {
+        // Act
         var errors = MemberValidation.Validate(
             new string('a', MemberValidation.MaxNameLength),
             new string('a', MemberValidation.MaxEmailLength - 5) + "@b.co");
 
-        Assert.Empty(errors);
+        // Assert
+        errors.Should().BeEmpty();
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void Validate_RequiresName(string? name)
+    public void Given_EmptyOrWhitespaceName_When_Validating_Then_ReturnsNameRequiredError(string? name)
     {
+        // Act
         var errors = MemberValidation.Validate(name, "ana@campus.edu");
 
-        Assert.Contains("Name is required.", errors);
+        // Assert
+        errors.Should().Contain("Name is required.");
     }
 
     [Fact]
-    public void Validate_RejectsNameLongerThanTheLimit()
+    public void Given_NameExceedingMaxLength_When_Validating_Then_ReturnsNameTooLongError()
     {
+        // Act
         var errors = MemberValidation.Validate(
             new string('a', MemberValidation.MaxNameLength + 1),
             "ana@campus.edu");
 
-        Assert.Contains($"Name must be at most {MemberValidation.MaxNameLength} characters.", errors);
+        // Assert
+        errors.Should().Contain($"Name must be at most {MemberValidation.MaxNameLength} characters.");
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void Validate_RequiresEmail(string? email)
+    public void Given_EmptyOrWhitespaceEmail_When_Validating_Then_ReturnsEmailRequiredError(string? email)
     {
+        // Act
         var errors = MemberValidation.Validate("Ana Gomez", email);
 
-        Assert.Contains("Email is required.", errors);
+        // Assert
+        errors.Should().Contain("Email is required.");
     }
 
     [Fact]
-    public void Validate_RejectsEmailLongerThanTheLimit()
+    public void Given_EmailExceedingMaxLength_When_Validating_Then_ReturnsEmailTooLongError()
     {
+        // Act
         var errors = MemberValidation.Validate(
             "Ana Gomez",
             new string('a', MemberValidation.MaxEmailLength - 4) + "@b.co");
 
-        Assert.Contains($"Email must be at most {MemberValidation.MaxEmailLength} characters.", errors);
+        // Assert
+        errors.Should().Contain($"Email must be at most {MemberValidation.MaxEmailLength} characters.");
     }
 
     [Theory]
     [InlineData("not-an-email")]
     [InlineData("ana@campus")]
     [InlineData("ana campus@edu")]
-    public void Validate_RejectsMalformedEmail(string email)
+    public void Given_MalformedEmail_When_Validating_Then_ReturnsMalformedEmailError(string email)
     {
+        // Act
         var errors = MemberValidation.Validate("Ana Gomez", email);
 
-        Assert.Contains("Email is not a valid email address.", errors);
+        // Assert
+        errors.Should().Contain("Email is not a valid email address.");
     }
 
     [Fact]
-    public void Validate_ReportsEveryProblem()
+    public void Given_MultipleInvalidFields_When_Validating_Then_ReportsAllErrors()
     {
+        // Act
         var errors = MemberValidation.Validate("", "not-an-email");
 
-        Assert.Equal(2, errors.Count);
+        // Assert
+        errors.Should().HaveCount(2);
     }
 }

@@ -1,11 +1,12 @@
 using CampusMarket.Api.Common;
+using CampusMarket.Api.Common.Cqrs;
 using CampusMarket.Api.Domain;
 using CampusMarket.Api.Domain.Members;
 using CampusMarket.Api.Infrastructure;
 
 namespace CampusMarket.Api.Features.Members.CreateMember;
 
-public sealed class CreateMemberHandler
+public sealed class CreateMemberHandler : ICommandHandler<CreateMemberCommand, CreateMemberResponse>
 {
     private readonly IMemberRepository _members;
     private readonly IUnitOfWork _unitOfWork;

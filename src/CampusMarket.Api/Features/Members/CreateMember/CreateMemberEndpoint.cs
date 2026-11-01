@@ -1,24 +1,41 @@
 using CampusMarket.Api.Common;
+using CampusMarket.Api.Common.Cqrs;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace CampusMarket.Api.Features.Members.CreateMember;
 
 public static class CreateMemberEndpoint
 {
     // POST /api/v1/members
-    public static IEndpointRouteBuilder MapCreateMemberEndpoint(this IEndpointRouteBuilder app)
+    public static RouteGroupBuilder MapCreateMemberEndpoint(this RouteGroupBuilder group)
     {
-        app.MapPost("", async (
+        group.MapPost("", HandleAsync);
+        return group;
+    }
+
+    private static async Task<Results<Created<CreateMemberResponse>, BadRequest<ErrorPayload>, Conflict<ErrorPayload>>>
+        HandleAsync(
             CreateMemberRequest request,
-            CreateMemberHandler handler,
-            CancellationToken cancellationToken) =>
+            ICommandHandler<CreateMemberCommand, CreateMemberResponse> handler,
+            CancellationToken cancellationToken)
+    {
+        var command = new CreateMemberCommand(request.Name, request.Email);
+        var result = await handler.HandleAsync(command, cancellationToken);
+
+        if (result.IsSuccess)
         {
-            var command = new CreateMemberCommand(request.Name, request.Email);
-            var result = await handler.HandleAsync(command, cancellationToken);
+            return TypedResults.Created(
+                ApiRoutes.For($"/members/{result.Value.Id}"),
+                result.Value);
+        }
 
-            return result.ToHttpResult(member =>
-                Results.Created(ApiRoutes.For($"/members/{member.Id}"), member));
-        });
+        var error = result.Error!;
+        var payload = new ErrorPayload(error.Code, error.Message);
 
-        return app;
+        return error.Type switch
+        {
+            ErrorType.Conflict => TypedResults.Conflict(payload),
+            _ => TypedResults.BadRequest(payload)
+        };
     }
 }

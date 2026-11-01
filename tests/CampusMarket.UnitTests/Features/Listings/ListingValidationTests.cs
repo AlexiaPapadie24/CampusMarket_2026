@@ -1,7 +1,7 @@
 using CampusMarket.Api.Domain;
 using CampusMarket.Api.Features.Listings;
+using FluentAssertions;
 using Xunit;
-
 namespace CampusMarket.UnitTests.Features.Listings;
 
 public class ListingValidationTests
@@ -16,17 +16,17 @@ public class ListingValidationTests
         => ListingValidation.Validate(title, category, condition, askingPrice, originalPrice, ageInMonths);
 
     [Fact]
-    public void Validate_ReturnsNoErrors_WhenAllFieldsAreValid()
+    public void Given_ListingValidation_When_Validating_Then_ReturnsNoErrorsWhenAllFieldsAreValid()
     {
-        Assert.Empty(Validate());
+        (Validate()).Should().BeEmpty();
     }
 
     [Fact]
-    public void Validate_ReturnsNoErrors_AtTheMaximumLengths()
+    public void Given_ListingValidation_When_Validating_Then_ReturnsNoErrorsAtTheMaximumLengths()
     {
-        Assert.Empty(Validate(
+        (Validate(
             title: new string('a', ListingValidation.MaxTitleLength),
-            ageInMonths: ListingValidation.MaxAgeInMonths));
+            ageInMonths: ListingValidation.MaxAgeInMonths)).Should().BeEmpty();
     }
 
     [Theory]
@@ -34,69 +34,61 @@ public class ListingValidationTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("ab")]
-    public void Validate_RejectsInvalidTitle(string? title)
+    public void Given_ListingValidation_When_Validating_Then_RejectsInvalidTitle(string? title)
     {
-        Assert.Contains(
-            $"Title must be between {ListingValidation.MinTitleLength} and {ListingValidation.MaxTitleLength} characters.",
-            Validate(title: title));
+        (Validate(title: title)).Should().Contain($"Title must be between {ListingValidation.MinTitleLength} and {ListingValidation.MaxTitleLength} characters.");
     }
 
     [Fact]
-    public void Validate_RejectsTitleLongerThanTheLimit()
+    public void Given_ListingValidation_When_Validating_Then_RejectsTitleLongerThanTheLimit()
     {
         var errors = Validate(title: new string('a', ListingValidation.MaxTitleLength + 1));
 
-        Assert.Contains(
-            $"Title must be between {ListingValidation.MinTitleLength} and {ListingValidation.MaxTitleLength} characters.",
-            errors);
+        (errors).Should().Contain($"Title must be between {ListingValidation.MinTitleLength} and {ListingValidation.MaxTitleLength} characters.");
     }
 
     [Fact]
-    public void Validate_RejectsUnknownCategory()
+    public void Given_ListingValidation_When_Validating_Then_RejectsUnknownCategory()
     {
-        Assert.Contains("Category is invalid.", Validate(category: (Category)999));
+        (Validate(category: (Category)999)).Should().Contain("Category is invalid.");
     }
 
     [Fact]
-    public void Validate_RejectsUnknownCondition()
+    public void Given_ListingValidation_When_Validating_Then_RejectsUnknownCondition()
     {
-        Assert.Contains("Condition is invalid.", Validate(condition: (Condition)999));
+        (Validate(condition: (Condition)999)).Should().Contain("Condition is invalid.");
     }
 
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
-    public void Validate_RejectsNonPositiveAskingPrice(decimal askingPrice)
+    public void Given_ListingValidation_When_Validating_Then_RejectsNonPositiveAskingPrice(decimal askingPrice)
     {
-        Assert.Contains("Asking price must be greater than zero.", Validate(askingPrice: askingPrice));
+        (Validate(askingPrice: askingPrice)).Should().Contain("Asking price must be greater than zero.");
     }
 
     [Fact]
-    public void Validate_RejectsNonPositiveOriginalPrice()
+    public void Given_ListingValidation_When_Validating_Then_RejectsNonPositiveOriginalPrice()
     {
-        Assert.Contains("Original price must be greater than zero.", Validate(originalPrice: 0m));
+        (Validate(originalPrice: 0m)).Should().Contain("Original price must be greater than zero.");
     }
 
     [Fact]
-    public void Validate_RejectsNegativeAge()
+    public void Given_ListingValidation_When_Validating_Then_RejectsNegativeAge()
     {
-        Assert.Contains(
-            $"Age must be between 0 and {ListingValidation.MaxAgeInMonths} months.",
-            Validate(ageInMonths: -1));
+        (Validate(ageInMonths: -1)).Should().Contain($"Age must be between 0 and {ListingValidation.MaxAgeInMonths} months.");
     }
 
     [Fact]
-    public void Validate_RejectsAgeAboveTheLimit()
+    public void Given_ListingValidation_When_Validating_Then_RejectsAgeAboveTheLimit()
     {
         var errors = Validate(ageInMonths: ListingValidation.MaxAgeInMonths + 1);
 
-        Assert.Contains(
-            $"Age must be between 0 and {ListingValidation.MaxAgeInMonths} months.",
-            errors);
+        (errors).Should().Contain($"Age must be between 0 and {ListingValidation.MaxAgeInMonths} months.");
     }
 
     [Fact]
-    public void Validate_ReportsEveryProblem()
+    public void Given_ListingValidation_When_Validating_Then_ReportsEveryProblem()
     {
         var errors = Validate(
             title: "",
@@ -106,6 +98,6 @@ public class ListingValidationTests
             originalPrice: 0m,
             ageInMonths: -1);
 
-        Assert.Equal(6, errors.Count);
+        (errors.Count).Should().Be(6);
     }
 }

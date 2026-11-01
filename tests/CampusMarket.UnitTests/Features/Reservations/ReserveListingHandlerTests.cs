@@ -6,8 +6,8 @@ using CampusMarket.Api.Domain.Reservations;
 using CampusMarket.Api.Features.Reservations.ReserveListing;
 using CampusMarket.Api.Infrastructure;
 using CampusMarket.UnitTests.Fakes;
+using FluentAssertions;
 using Xunit;
-
 namespace CampusMarket.UnitTests.Features.Reservations;
 
 public class ReserveListingHandlerTests
@@ -55,7 +55,7 @@ public class ReserveListingHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ReservesActiveListing_AndStoresBothSides()
+    public async Task Given_ReserveListing_When_Handling_Then_ReservesActiveListingAndStoresBothSides()
     {
         var buyer = await AddBuyerAsync();
         var listing = await AddActiveListingAsync(Guid.NewGuid());
@@ -63,22 +63,22 @@ public class ReserveListingHandlerTests
         var result = await Handler().HandleAsync(
             new ReserveListingCommand(listing.Id, buyer.Id));
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(listing.Id, result.Value.ListingId);
-        Assert.Equal(buyer.Id, result.Value.BuyerId);
-        Assert.Equal(ReservationStatus.Active, result.Value.Status);
-        Assert.Equal(Now, result.Value.CreatedAt);
-        Assert.Equal(Now.AddHours(Reservation.LifetimeHours), result.Value.ExpiresAt);
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.ListingId).Should().Be(listing.Id);
+        (result.Value.BuyerId).Should().Be(buyer.Id);
+        (result.Value.Status).Should().Be(ReservationStatus.Active);
+        (result.Value.CreatedAt).Should().Be(Now);
+        (result.Value.ExpiresAt).Should().Be(Now.AddHours(Reservation.LifetimeHours));
 
         var storedListing = await _listings.GetByIdAsync(listing.Id);
-        Assert.Equal(ListingStatus.Reserved, storedListing.Value.Status);
+        (storedListing.Value.Status).Should().Be(ListingStatus.Reserved);
 
         var storedReservation = await _reservations.GetByIdAsync(result.Value.Id);
-        Assert.True(storedReservation.IsSuccess);
+        (storedReservation.IsSuccess).Should().BeTrue();
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsNotFound_WhenBuyerDoesNotExist()
+    public async Task Given_ReserveListing_When_Handling_Then_ReturnsNotFoundWhenBuyerDoesNotExist()
     {
         var listing = await AddActiveListingAsync(Guid.NewGuid());
 
@@ -89,7 +89,7 @@ public class ReserveListingHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsNotFound_WhenListingDoesNotExist()
+    public async Task Given_ReserveListing_When_Handling_Then_ReturnsNotFoundWhenListingDoesNotExist()
     {
         var buyer = await AddBuyerAsync();
 
@@ -100,7 +100,7 @@ public class ReserveListingHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ExpiresOldReservationAndReservesAgain_WhenHoldHasExpired()
+    public async Task Given_ReserveListing_When_Handling_Then_ExpiresOldReservationAndReservesAgainWhenHoldHasExpired()
     {
         var oldBuyer = await AddBuyerAsync("old@campus.edu");
         var newBuyer = await AddBuyerAsync("new@campus.edu");
@@ -111,19 +111,19 @@ public class ReserveListingHandlerTests
         var result = await Handler(clock: new FixedTimeProvider(later))
             .HandleAsync(new ReserveListingCommand(listing.Id, newBuyer.Id));
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(newBuyer.Id, result.Value.BuyerId);
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.BuyerId).Should().Be(newBuyer.Id);
 
         var oldReservation = await _reservations.GetByIdAsync(oldReservationId);
-        Assert.Equal(ReservationStatus.Expired, oldReservation.Value.Status);
+        (oldReservation.Value.Status).Should().Be(ReservationStatus.Expired);
 
         var storedListing = await _listings.GetByIdAsync(listing.Id);
-        Assert.Equal(ListingStatus.Reserved, storedListing.Value.Status);
-        Assert.Equal(newBuyer.Id, storedListing.Value.CurrentReservation!.BuyerId);
+        (storedListing.Value.Status).Should().Be(ListingStatus.Reserved);
+        (storedListing.Value.CurrentReservation!.BuyerId).Should().Be(newBuyer.Id);
     }
 
     [Fact]
-    public async Task HandleAsync_ExpiresOldHoldEvenWhenTheBuyerReachesTheLimit()
+    public async Task Given_ReserveListing_When_Handling_Then_ExpiresOldHoldEvenWhenTheBuyerReachesTheLimit()
     {
         var oldBuyer = await AddBuyerAsync("old@campus.edu");
         var buyer = await AddBuyerAsync("busy@campus.edu");
@@ -141,14 +141,14 @@ public class ReserveListingHandlerTests
         ResultAssert.Failed(result, ErrorType.Validation, "Reservation.LimitReached");
 
         var oldReservation = await _reservations.GetByIdAsync(oldReservationId);
-        Assert.Equal(ReservationStatus.Expired, oldReservation.Value.Status);
+        (oldReservation.Value.Status).Should().Be(ReservationStatus.Expired);
 
         var storedListing = await _listings.GetByIdAsync(target.Id);
-        Assert.Equal(ListingStatus.Active, storedListing.Value.Status);
+        (storedListing.Value.Status).Should().Be(ListingStatus.Active);
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsRepositoryError_WhenExpireReservationRejectsTheHold()
+    public async Task Given_ReserveListing_When_Handling_Then_ReturnsRepositoryErrorWhenExpireReservationRejectsTheHold()
     {
         var oldBuyer = await AddBuyerAsync("old@campus.edu");
         var newBuyer = await AddBuyerAsync("new@campus.edu");
@@ -169,7 +169,7 @@ public class ReserveListingHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsRepositoryError_WhenReservationCleanupUpdateFails()
+    public async Task Given_ReserveListing_When_Handling_Then_ReturnsRepositoryErrorWhenReservationCleanupUpdateFails()
     {
         var oldBuyer = await AddBuyerAsync("old@campus.edu");
         var newBuyer = await AddBuyerAsync("new@campus.edu");
@@ -188,7 +188,7 @@ public class ReserveListingHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsRepositoryError_WhenListingCleanupUpdateFails()
+    public async Task Given_ReserveListing_When_Handling_Then_ReturnsRepositoryErrorWhenListingCleanupUpdateFails()
     {
         var oldBuyer = await AddBuyerAsync("old@campus.edu");
         var newBuyer = await AddBuyerAsync("new@campus.edu");
@@ -207,7 +207,7 @@ public class ReserveListingHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsSaveError_WhenCleanupSaveFails()
+    public async Task Given_ReserveListing_When_Handling_Then_ReturnsSaveErrorWhenCleanupSaveFails()
     {
         var oldBuyer = await AddBuyerAsync("old@campus.edu");
         var newBuyer = await AddBuyerAsync("new@campus.edu");
@@ -224,7 +224,7 @@ public class ReserveListingHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsLimitReached_WhenBuyerAlreadyHoldsThreeActiveReservations()
+    public async Task Given_ReserveListing_When_Handling_Then_ReturnsLimitReachedWhenBuyerAlreadyHoldsThreeActiveReservations()
     {
         var buyer = await AddBuyerAsync();
         for (var i = 0; i < 3; i++)
@@ -238,7 +238,7 @@ public class ReserveListingHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsOwnListing_WhenBuyerIsTheSeller()
+    public async Task Given_ReserveListing_When_Handling_Then_ReturnsOwnListingWhenBuyerIsTheSeller()
     {
         var seller = await AddBuyerAsync();
         var listing = await AddActiveListingAsync(seller.Id);
@@ -250,7 +250,7 @@ public class ReserveListingHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsSold_WhenListingIsSold()
+    public async Task Given_ReserveListing_When_Handling_Then_ReturnsSoldWhenListingIsSold()
     {
         var buyer = await AddBuyerAsync();
         var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Sold);
@@ -263,7 +263,7 @@ public class ReserveListingHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsNotAvailable_WhenListingIsDraft()
+    public async Task Given_ReserveListing_When_Handling_Then_ReturnsNotAvailableWhenListingIsDraft()
     {
         var buyer = await AddBuyerAsync();
         var listing = TestData.Draft(Guid.NewGuid());
@@ -276,7 +276,7 @@ public class ReserveListingHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsRepositoryError_WhenReservationAddFails()
+    public async Task Given_ReserveListing_When_Handling_Then_ReturnsRepositoryErrorWhenReservationAddFails()
     {
         var buyer = await AddBuyerAsync();
         var listing = await AddActiveListingAsync(Guid.NewGuid());
@@ -292,7 +292,7 @@ public class ReserveListingHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsRepositoryError_WhenListingUpdateFails()
+    public async Task Given_ReserveListing_When_Handling_Then_ReturnsRepositoryErrorWhenListingUpdateFails()
     {
         var buyer = await AddBuyerAsync();
         var listing = await AddActiveListingAsync(Guid.NewGuid());
@@ -308,7 +308,7 @@ public class ReserveListingHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsSaveError_WhenUnitOfWorkFails()
+    public async Task Given_ReserveListing_When_Handling_Then_ReturnsSaveErrorWhenUnitOfWorkFails()
     {
         var buyer = await AddBuyerAsync();
         var listing = await AddActiveListingAsync(Guid.NewGuid());

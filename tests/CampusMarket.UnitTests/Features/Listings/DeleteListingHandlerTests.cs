@@ -3,8 +3,8 @@ using CampusMarket.Api.Domain;
 using CampusMarket.Api.Features.Listings.DeleteListing;
 using CampusMarket.Api.Infrastructure;
 using CampusMarket.UnitTests.Fakes;
+using FluentAssertions;
 using Xunit;
-
 namespace CampusMarket.UnitTests.Features.Listings;
 
 public class DeleteListingHandlerTests
@@ -20,21 +20,21 @@ public class DeleteListingHandlerTests
     [Theory]
     [InlineData(ListingStatus.Draft)]
     [InlineData(ListingStatus.Active)]
-    public async Task HandleAsync_DeletesEditableListing(ListingStatus status)
+    public async Task Given_DeleteListing_When_Handling_Then_DeletesEditableListing(ListingStatus status)
     {
         var listing = TestData.InStatus(Guid.NewGuid(), status);
         await _listings.AddAsync(listing);
 
         var result = await _handler.HandleAsync(new DeleteListingCommand(listing.Id));
 
-        Assert.True(result.IsSuccess);
+        (result.IsSuccess).Should().BeTrue();
         var stored = await _listings.GetByIdAsync(listing.Id);
-        Assert.False(stored.IsSuccess);
-        Assert.Equal("Listing.NotFound", stored.Error!.Code);
+        (stored.IsSuccess).Should().BeFalse();
+        (stored.Error!.Code).Should().Be("Listing.NotFound");
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsNotFound_WhenDeletingTwice()
+    public async Task Given_DeleteListing_When_Handling_Then_ReturnsNotFoundWhenDeletingTwice()
     {
         var listing = TestData.Draft(Guid.NewGuid());
         await _listings.AddAsync(listing);
@@ -42,42 +42,42 @@ public class DeleteListingHandlerTests
 
         var second = await _handler.HandleAsync(new DeleteListingCommand(listing.Id));
 
-        Assert.False(second.IsSuccess);
-        Assert.Equal(ErrorType.NotFound, second.Error!.Type);
-        Assert.Equal("Listing.NotFound", second.Error.Code);
+        (second.IsSuccess).Should().BeFalse();
+        (second.Error!.Type).Should().Be(ErrorType.NotFound);
+        (second.Error.Code).Should().Be("Listing.NotFound");
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsNotFound_WhenListingDoesNotExist()
+    public async Task Given_DeleteListing_When_Handling_Then_ReturnsNotFoundWhenListingDoesNotExist()
     {
         var result = await _handler.HandleAsync(new DeleteListingCommand(Guid.NewGuid()));
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(ErrorType.NotFound, result.Error!.Type);
-        Assert.Equal("Listing.NotFound", result.Error.Code);
+        (result.IsSuccess).Should().BeFalse();
+        (result.Error!.Type).Should().Be(ErrorType.NotFound);
+        (result.Error.Code).Should().Be("Listing.NotFound");
     }
 
     [Theory]
     [InlineData(ListingStatus.Reserved)]
     [InlineData(ListingStatus.Sold)]
-    public async Task HandleAsync_ReturnsNotEditable_WhenListingIsReservedOrSold(ListingStatus status)
+    public async Task Given_DeleteListing_When_Handling_Then_ReturnsNotEditableWhenListingIsReservedOrSold(ListingStatus status)
     {
         var listing = TestData.InStatus(Guid.NewGuid(), status);
         await _listings.AddAsync(listing);
 
         var result = await _handler.HandleAsync(new DeleteListingCommand(listing.Id));
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(ErrorType.Conflict, result.Error!.Type);
-        Assert.Equal("Listing.NotEditable", result.Error.Code);
+        (result.IsSuccess).Should().BeFalse();
+        (result.Error!.Type).Should().Be(ErrorType.Conflict);
+        (result.Error.Code).Should().Be("Listing.NotEditable");
 
         // The listing is still there.
         var stored = await _listings.GetByIdAsync(listing.Id);
-        Assert.True(stored.IsSuccess);
+        (stored.IsSuccess).Should().BeTrue();
     }
 
     [Fact]
-    public async Task HandleAsync_ReturnsNotFound_WhenDeleteLosesTheRace()
+    public async Task Given_DeleteListing_When_Handling_Then_ReturnsNotFoundWhenDeleteLosesTheRace()
     {
         var listing = TestData.Draft(Guid.NewGuid());
         await _listings.AddAsync(listing);

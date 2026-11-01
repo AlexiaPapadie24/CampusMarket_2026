@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{baseUrl}}/api/listings/{{listingId}}/publish"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "sellerId": "{{sellerId}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status is 200", function () { pm.response.to.have.status(200); });
+      pm.test("Listing is Active", function () { pm.expect(pm.response.json().status === "Active").to.eql(true); });
+    language: text/javascript
+order: 8000

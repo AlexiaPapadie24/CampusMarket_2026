@@ -1,0 +1,26 @@
+$kind: http-request
+url: "{{baseUrl}}/api/listings"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "sellerId": "{{memberId}}",
+      "title": "SQLite Persistence Demo Listing",
+      "category": "Textbooks",
+      "condition": "Good",
+      "originalPrice": 40.25,
+      "askingPrice": 19.95,
+      "ageInMonths": 11
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Listing creation returns 201", function () { pm.response.to.have.status(201); });
+      pm.test("Created listing belongs to the created member", function () { pm.expect(pm.response.json().sellerId).to.eql(pm.collectionVariables.get("memberId")); });
+      pm.test("New listing starts as Draft", function () { pm.expect(pm.response.json().status).to.eql("Draft"); });
+      pm.collectionVariables.set("listingId", pm.response.json().id);
+    language: text/javascript
+order: 2000

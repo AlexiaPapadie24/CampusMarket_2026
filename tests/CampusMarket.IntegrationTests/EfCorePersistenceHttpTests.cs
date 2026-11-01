@@ -12,7 +12,7 @@ namespace CampusMarket.IntegrationTests;
 public sealed class EfCorePersistenceHttpTests
 {
     [Fact]
-    public async Task EfCore_host_persists_listing_through_http_crud_requests()
+    public async Task Given_EfCoreDatabase_When_CreatingReadingUpdatingAndDeletingListing_Then_PersistsCrudChanges()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
 
@@ -141,7 +141,7 @@ public sealed class EfCorePersistenceHttpTests
     }
 
     [Fact]
-    public async Task Duplicate_member_email_returns_conflict_without_persisting_a_second_member()
+    public async Task Given_ExistingMemberEmail_When_CreatingDuplicateMember_Then_ReturnsConflictWithoutPersistingDuplicate()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
 
@@ -175,7 +175,7 @@ public sealed class EfCorePersistenceHttpTests
     }
 
     [Fact]
-    public async Task Reservation_http_flow_persists_success_and_does_not_persist_a_rejected_attempt()
+    public async Task Given_DraftAndActiveListings_When_Reserving_Then_RejectsDraftAndPersistsActiveReservation()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
         var sellerId = await CreateMemberAsync(factory.Client, "Reservation Seller", "reservation-seller@example.edu");
@@ -237,7 +237,7 @@ public sealed class EfCorePersistenceHttpTests
     }
 
     [Fact]
-    public async Task Two_concurrent_reservations_leave_exactly_one_winner()
+    public async Task Given_ActiveListing_When_ReservingConcurrently_Then_OnlyOneReservationPersists()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
         var sellerId = await CreateMemberAsync(factory.Client, "Race Seller", "race-seller@example.edu");

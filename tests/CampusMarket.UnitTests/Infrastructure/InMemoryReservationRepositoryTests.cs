@@ -2,8 +2,8 @@ using CampusMarket.Api.Common;
 using CampusMarket.Api.Domain;
 using CampusMarket.Api.Domain.Reservations;
 using CampusMarket.Api.Infrastructure;
+using FluentAssertions;
 using Xunit;
-
 namespace CampusMarket.UnitTests.Infrastructure;
 
 public class InMemoryReservationRepositoryTests
@@ -21,21 +21,21 @@ public class InMemoryReservationRepositoryTests
     }
 
     [Fact]
-    public async Task AddAsync_StoresReservation()
+    public async Task Given_InMemoryReservation_When_Adding_Then_StoresReservation()
     {
         var repository = new InMemoryReservationRepository();
         var (_, reservation) = NewReservation();
 
         var added = await repository.AddAsync(reservation);
 
-        Assert.True(added.IsSuccess);
+        (added.IsSuccess).Should().BeTrue();
         var stored = await repository.GetByIdAsync(reservation.Id);
-        Assert.True(stored.IsSuccess);
-        Assert.Equal(reservation.Id, stored.Value.Id);
+        (stored.IsSuccess).Should().BeTrue();
+        (stored.Value.Id).Should().Be(reservation.Id);
     }
 
     [Fact]
-    public async Task AddAsync_RejectsDuplicateId_AndNeverOverwrites()
+    public async Task Given_InMemoryReservation_When_Adding_Then_RejectsDuplicateIdAndNeverOverwrites()
     {
         var repository = new InMemoryReservationRepository();
         var (_, reservation) = NewReservation();
@@ -47,7 +47,7 @@ public class InMemoryReservationRepositoryTests
     }
 
     [Fact]
-    public async Task GetByIdAsync_ReturnsNotFound_WhenMissing()
+    public async Task Given_InMemoryReservation_When_GettingById_Then_ReturnsNotFoundWhenMissing()
     {
         var repository = new InMemoryReservationRepository();
 
@@ -57,7 +57,7 @@ public class InMemoryReservationRepositoryTests
     }
 
     [Fact]
-    public async Task GetActiveByListingIdAsync_ReturnsActiveReservation()
+    public async Task Given_InMemoryReservation_When_GettingActiveReservation_Then_ReturnsActiveReservation()
     {
         var repository = new InMemoryReservationRepository();
         var (listing, reservation) = NewReservation();
@@ -65,12 +65,12 @@ public class InMemoryReservationRepositoryTests
 
         var result = await repository.GetActiveByListingIdAsync(listing.Id);
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(reservation.Id, result.Value.Id);
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.Id).Should().Be(reservation.Id);
     }
 
     [Fact]
-    public async Task GetActiveByListingIdAsync_IgnoresNonActiveReservation()
+    public async Task Given_InMemoryReservation_When_GettingActiveReservation_Then_IgnoresNonActiveReservation()
     {
         var repository = new InMemoryReservationRepository();
         var (listing, reservation) = NewReservation();
@@ -83,7 +83,7 @@ public class InMemoryReservationRepositoryTests
     }
 
     [Fact]
-    public async Task GetByBuyerIdAsync_ReturnsOnlyThatBuyersReservations()
+    public async Task Given_InMemoryReservation_When_GettingBuyerReservations_Then_ReturnsOnlyThatBuyersReservations()
     {
         var repository = new InMemoryReservationRepository();
         var buyerId = Guid.NewGuid();
@@ -94,12 +94,12 @@ public class InMemoryReservationRepositoryTests
 
         var result = await repository.GetByBuyerIdAsync(buyerId);
 
-        Assert.Single(result);
-        Assert.Equal(mine.Id, result[0].Id);
+        (result).Should().ContainSingle();
+        (result[0].Id).Should().Be(mine.Id);
     }
 
     [Fact]
-    public async Task GetAllAsync_ReturnsSnapshotOfEveryReservation()
+    public async Task Given_InMemoryReservation_When_GettingAll_Then_ReturnsSnapshotOfEveryReservation()
     {
         var repository = new InMemoryReservationRepository();
         var (_, first) = NewReservation();
@@ -109,12 +109,12 @@ public class InMemoryReservationRepositoryTests
         var (_, second) = NewReservation();
         await repository.AddAsync(second);
 
-        Assert.Single(before);
-        Assert.Equal(2, (await repository.GetAllAsync()).Count);
+        (before).Should().ContainSingle();
+        ((await repository.GetAllAsync()).Count).Should().Be(2);
     }
 
     [Fact]
-    public async Task UpdateAsync_ReplacesExistingReservation()
+    public async Task Given_InMemoryReservation_When_Updating_Then_ReplacesExistingReservation()
     {
         var repository = new InMemoryReservationRepository();
         var (_, reservation) = NewReservation();
@@ -123,13 +123,13 @@ public class InMemoryReservationRepositoryTests
 
         var updated = await repository.UpdateAsync(reservation);
 
-        Assert.True(updated.IsSuccess);
+        (updated.IsSuccess).Should().BeTrue();
         var stored = await repository.GetByIdAsync(reservation.Id);
-        Assert.Equal(ReservationStatus.Cancelled, stored.Value.Status);
+        (stored.Value.Status).Should().Be(ReservationStatus.Cancelled);
     }
 
     [Fact]
-    public async Task UpdateAsync_ReturnsNotFound_WhenMissing()
+    public async Task Given_InMemoryReservation_When_Updating_Then_ReturnsNotFoundWhenMissing()
     {
         var repository = new InMemoryReservationRepository();
         var (_, reservation) = NewReservation();
@@ -140,13 +140,13 @@ public class InMemoryReservationRepositoryTests
     }
 
     [Fact]
-    public async Task DeleteAsync_RemovesReservation_AndReturnsFalseWhenMissing()
+    public async Task Given_InMemoryReservation_When_Deleting_Then_RemovesReservationAndReturnsFalseWhenMissing()
     {
         var repository = new InMemoryReservationRepository();
         var (_, reservation) = NewReservation();
         await repository.AddAsync(reservation);
 
-        Assert.True(await repository.DeleteAsync(reservation.Id));
-        Assert.False(await repository.DeleteAsync(reservation.Id));
+        (await repository.DeleteAsync(reservation.Id)).Should().BeTrue();
+        (await repository.DeleteAsync(reservation.Id)).Should().BeFalse();
     }
 }

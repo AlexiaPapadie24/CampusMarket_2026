@@ -1,57 +1,57 @@
 using CampusMarket.Api.Common;
+using FluentAssertions;
 using Xunit;
-
 namespace CampusMarket.UnitTests.Common;
 
 public class ResultTests
 {
     [Fact]
-    public void Success_HasNoError()
+    public void Given_Result_When_CreatingResult_Then_HasNoError()
     {
         var result = Result.Success();
 
-        Assert.True(result.IsSuccess);
-        Assert.Null(result.Error);
+        (result.IsSuccess).Should().BeTrue();
+        (result.Error).Should().BeNull();
     }
 
     [Fact]
-    public void Failure_KeepsTheError()
+    public void Given_Result_When_CreatingResult_Then_KeepsTheError()
     {
         var error = Error.Conflict("Test.Conflict", "boom");
 
         var result = Result.Failure(error);
 
-        Assert.False(result.IsSuccess);
-        Assert.Same(error, result.Error);
+        (result.IsSuccess).Should().BeFalse();
+        (result.Error).Should().BeSameAs(error);
     }
 
     [Fact]
-    public void Failure_Throws_WhenErrorIsNull()
+    public void Given_Result_When_CreatingResult_Then_ThrowsWhenErrorIsNull()
     {
-        Assert.Throws<ArgumentNullException>(() => Result.Failure(null!));
+        ((Action)(() => Result.Failure(null!))).Should().Throw<ArgumentNullException>();
     }
 
     [Fact]
-    public void GenericSuccess_ExposesValue()
+    public void Given_Result_When_ReadingResult_Then_ExposesValue()
     {
         var result = Result<int>.Success(42);
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(42, result.Value);
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value).Should().Be(42);
     }
 
     [Fact]
-    public void GenericFailure_Throws_WhenReadingValue()
+    public void Given_Result_When_ReadingResult_Then_ThrowsWhenReadingValue()
     {
         var result = Result<int>.Failure(Error.NotFound("Test.NotFound", "missing"));
 
-        Assert.False(result.IsSuccess);
-        Assert.Throws<InvalidOperationException>(() => _ = result.Value);
+        (result.IsSuccess).Should().BeFalse();
+        ((Action)(() => _ = result.Value)).Should().Throw<InvalidOperationException>();
     }
 
     [Fact]
-    public void GenericFailure_Throws_WhenErrorIsNull()
+    public void Given_Result_When_ReadingResult_Then_ThrowsWhenErrorIsNull()
     {
-        Assert.Throws<ArgumentNullException>(() => Result<int>.Failure(null!));
+        ((Action)(() => Result<int>.Failure(null!))).Should().Throw<ArgumentNullException>();
     }
 }

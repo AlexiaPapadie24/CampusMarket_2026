@@ -1,0 +1,7 @@
+$kind: collection
+description: Run the create requests first. Stop and restart the API with Persistence__Provider=EfCore, then run the verification requests to demonstrate SQLite persistence.
+variables:
+  baseUrl: http://localhost:5080
+  memberId: ""
+  memberEmail: ""
+  listingId: ""

@@ -1,57 +1,57 @@
 using CampusMarket.Api.Common;
 using Microsoft.AspNetCore.Http;
+using FluentAssertions;
 using Xunit;
-
 namespace CampusMarket.UnitTests.Common;
 
 public class ErrorHttpExtensionsTests
 {
     private static int StatusOf(IResult result)
-        => Assert.IsAssignableFrom<IStatusCodeHttpResult>(result).StatusCode!.Value;
+        => (result).Should().BeAssignableTo<IStatusCodeHttpResult>().Which.StatusCode!.Value;
 
     [Theory]
     [InlineData(ErrorType.Validation, StatusCodes.Status400BadRequest)]
     [InlineData(ErrorType.Forbidden, StatusCodes.Status403Forbidden)]
     [InlineData(ErrorType.NotFound, StatusCodes.Status404NotFound)]
     [InlineData(ErrorType.Conflict, StatusCodes.Status409Conflict)]
-    public void ToHttpResult_MapsErrorTypeToStatus(ErrorType type, int expected)
+    public void Given_ErrorHttpExtensions_When_Executing_Then_MapsErrorTypeToStatus(ErrorType type, int expected)
     {
         var error = new Error(type, "Test.Code", "message");
 
-        Assert.Equal(expected, StatusOf(error.ToHttpResult()));
+        (StatusOf(error.ToHttpResult())).Should().Be(expected);
     }
 
     [Fact]
-    public void ToHttpResult_ReturnsOkWithValue_WhenResultSucceeds()
+    public void Given_ErrorHttpExtensions_When_Executing_Then_ReturnsOkWithValueWhenResultSucceeds()
     {
         var result = Result<int>.Success(42);
 
-        Assert.Equal(StatusCodes.Status200OK, StatusOf(result.ToHttpResult()));
+        (StatusOf(result.ToHttpResult())).Should().Be(StatusCodes.Status200OK);
     }
 
     [Fact]
-    public void ToHttpResult_UsesOnSuccessCallback_WhenProvided()
+    public void Given_ErrorHttpExtensions_When_Executing_Then_UsesOnSuccessCallbackWhenProvided()
     {
         var result = Result<int>.Success(42);
 
         var http = result.ToHttpResult(value => Results.Created("/items/42", value));
 
-        Assert.Equal(StatusCodes.Status201Created, StatusOf(http));
+        (StatusOf(http)).Should().Be(StatusCodes.Status201Created);
     }
 
     [Fact]
-    public void ToHttpResult_MapsFailure_WhenResultFails()
+    public void Given_ErrorHttpExtensions_When_Executing_Then_MapsFailureWhenResultFails()
     {
         var result = Result<int>.Failure(Error.Conflict("Test.Conflict", "boom"));
 
-        Assert.Equal(StatusCodes.Status409Conflict, StatusOf(result.ToHttpResult()));
+        (StatusOf(result.ToHttpResult())).Should().Be(StatusCodes.Status409Conflict);
     }
 
     [Fact]
-    public void ToHttpResult_DefaultsToBadRequest_ForUnknownErrorType()
+    public void Given_ErrorHttpExtensions_When_Executing_Then_DefaultsToBadRequestForUnknownErrorType()
     {
         var error = new Error((ErrorType)99, "Test.Unknown", "unknown");
 
-        Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(error.ToHttpResult()));
+        (StatusOf(error.ToHttpResult())).Should().Be(StatusCodes.Status400BadRequest);
     }
 }
