@@ -44,4 +44,4 @@ app.MapReserveListingEndpoint();
 app.Run();
 
 /// <summary>Exposed so the integration tests can use WebApplicationFactory.</summary>
-public partial class Program;
+partial class Program;
