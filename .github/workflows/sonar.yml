@@ -1,0 +1,54 @@
+name: SonarQube Cloud
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  sonar:
+    name: Build, test and analyze
+    runs-on: ubuntu-latest
+
+    steps:
+      # The SonarScanner for .NET needs Java 17 or newer.
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 17
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # Full history so SonarQube Cloud can tell new code from old code.
+      - name: Check out the code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install SonarScanner for .NET
+        run: dotnet tool install --global dotnet-sonarscanner
+
+      - name: Build, test with coverage and analyze
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          dotnet sonarscanner begin \
+            /k:"AlexiaPapadie24_CampusMarket_2026" \
+            /o:"alexiapapadie24" \
+            /d:sonar.token="${SONAR_TOKEN}" \
+            /d:sonar.host.url="https://sonarcloud.io" \
+            /d:sonar.cs.opencover.reportsPaths="tests/CampusMarket.UnitTests/TestResults/coverage/coverage.opencover.xml,tests/CampusMarket.IntegrationTests/TestResults/coverage/coverage.opencover.xml"
+
+          dotnet build CampusMarket.slnx --configuration Release
+
+          # Same coverlet settings as the README, but in OpenCover format (the one SonarQube reads for C#).
+          dotnet test CampusMarket.slnx --configuration Release --no-build \
+            /p:CollectCoverage=true \
+            /p:CoverletOutputFormat=opencover
+
+          dotnet sonarscanner end /d:sonar.token="${SONAR_TOKEN}"
