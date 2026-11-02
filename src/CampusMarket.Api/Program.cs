@@ -1,8 +1,11 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 using CampusMarket.Api.Features.Listings;
 using CampusMarket.Api.Features.Members;
 using CampusMarket.Api.Features.Reservations.ReserveListing;
 using CampusMarket.Api.Infrastructure;
+
+[assembly: InternalsVisibleTo("CampusMarket.IntegrationTests")]
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -37,4 +40,4 @@ app.MapReserveListingEndpoint();
 await app.RunAsync();
 
 /// <summary>Exposed so the integration tests can use WebApplicationFactory.</summary>
-public partial class Program;
+partial class Program;

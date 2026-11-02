@@ -3,10 +3,10 @@ using CampusMarket.Api.Common;
 
 namespace CampusMarket.Api.Domain.ValueObjects;
 
-public sealed record Email
+public sealed partial record Email
 {
-    private static readonly Regex Pattern =
-        new(@"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex GetEmailRegex();
 
     public string Value { get; }
 
@@ -20,7 +20,7 @@ public sealed record Email
             return Result<Email>.Failure(Error.Validation("Email is required.", "Email.Empty"));
         if (value.Length > 254)
             return Result<Email>.Failure(Error.Validation("Email is too long.", "Email.TooLong"));
-        if (!Pattern.IsMatch(value))
+        if (!GetEmailRegex().IsMatch(value))
             return Result<Email>.Failure(Error.Validation("Email format is invalid.", "Email.Invalid"));
 
         return Result<Email>.Success(new Email(value));
