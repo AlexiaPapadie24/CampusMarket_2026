@@ -57,5 +57,5 @@ document.getElementById("listing-form").addEventListener("submit", async (event)
 
 loadMemberPicker().catch((error) => showError(error.message));
 if (listingId) {
-    loadForEdit();
+    void loadForEdit();
 }

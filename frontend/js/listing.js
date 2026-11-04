@@ -29,4 +29,4 @@ async function loadListing() {
 }
 
 loadMemberPicker().catch((error) => showError(error.message));
-loadListing();
+void loadListing();

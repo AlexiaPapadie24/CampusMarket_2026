@@ -58,18 +58,18 @@ function renderListings(data) {
 document.getElementById("filters").addEventListener("submit", (event) => {
     event.preventDefault();
     currentPage = 1; // new filters always start from the first page
-    loadListings();
+    void loadListings();
 });
 
 document.getElementById("prev").addEventListener("click", () => {
     currentPage--;
-    loadListings();
+    void loadListings();
 });
 
 document.getElementById("next").addEventListener("click", () => {
     currentPage++;
-    loadListings();
+    void loadListings();
 });
 
 loadMemberPicker().catch((error) => showError(error.message));
-loadListings();
+void loadListings();

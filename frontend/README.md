@@ -1,6 +1,11 @@
 # CampusMarket frontend (Listings + Seller screens)
 
-Plain HTML + JavaScript, no build step. Start the API first (`dotnet run --project src/CampusMarket.Api`, http://localhost:5080), then open `frontend/listings.html` in the browser (or right-click it in Rider → Open in → Browser).
+Plain HTML + JavaScript, no build step. Start the API first (`dotnet run --project src/CampusMarket.Api`, http://localhost:5080), then serve the `frontend` folder from one of the origins allowed in `appsettings.json` (`Cors:AllowedOrigins`):
+
+- **VS Code + Live Server**: open the `frontend` folder, right-click `listings.html` → *Open with Live Server* (http://127.0.0.1:5500)
+- **Rider**: right-click `listings.html` → *Open In → Browser* (http://localhost:63342)
+
+Opening the file with a double click (`file://`) does not work: the API only accepts the origins in that list.
 
 | Page | What it does | API calls |
 |---|---|---|

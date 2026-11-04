@@ -30,9 +30,10 @@ builder.Services.AddScoped<ReserveListingHandler>();
 // Listings: every handler registered against its CQRS interface.
 builder.Services.AddListingsHandlers();
 
-// CORS — lets the frontend (served from another port) call the API in development.
+// CORS — only the frontend origins listed in appsettings.json (Cors:AllowedOrigins) may call the API.
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
-    options.AddDefaultPolicy(policy => policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
+    options.AddDefaultPolicy(policy => policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()));
 
 var app = builder.Build();
 app.UseCors();

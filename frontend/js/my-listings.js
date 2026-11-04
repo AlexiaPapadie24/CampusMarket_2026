@@ -46,10 +46,10 @@ function renderMyListings(items) {
             addButton(actions, "Edit", () => window.location.href = "listing-form.html?id=" + listing.id);
         }
         if (listing.status === "Draft") {
-            addButton(actions, "Publish", () => publish(listing.id));
+            addButton(actions, "Publish", () => void publish(listing.id));
         }
         if (listing.status === "Draft" || listing.status === "Active") {
-            addButton(actions, "Delete", () => remove(listing.id));
+            addButton(actions, "Delete", () => void remove(listing.id));
         }
         if (listing.status === "Reserved") {
             const priceInput = document.createElement("input");
@@ -59,7 +59,7 @@ function renderMyListings(items) {
             priceInput.placeholder = "Sold price";
             priceInput.value = listing.askingPrice;
             actions.appendChild(priceInput);
-            addButton(actions, "Confirm sale", () => confirmSale(listing.id, priceInput.value));
+            addButton(actions, "Confirm sale", () => void confirmSale(listing.id, priceInput.value));
         }
 
         rows.appendChild(row);
@@ -104,4 +104,4 @@ async function runAction(action, successMessage) {
 }
 
 loadMemberPicker(loadMyListings).catch((error) => showError(error.message));
-loadMyListings();
+void loadMyListings();

@@ -1,5 +1,7 @@
 // One place for every HTTP call to the API.
 // The API returns errors as { code, message }, so we turn them into a JavaScript Error with that message.
+// Note: "void loadSomething()" in the page scripts means "start it, don't wait for it";
+// every load function catches its own errors and shows them on the page.
 
 const API_URL = "http://localhost:5080/api/v1";
 
@@ -61,7 +63,7 @@ async function loadMemberPicker(onChange) {
 
     picker.addEventListener("change", () => {
         setCurrentMemberId(picker.value);
-        if (onChange) onChange();
+        if (onChange) void onChange();
     });
 }
 
