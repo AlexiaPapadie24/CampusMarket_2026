@@ -1,4 +1,5 @@
 using CampusMarket.Api.Common.Cqrs;
+using CampusMarket.Api.Features.Listings.ConfirmSale;
 using CampusMarket.Api.Features.Listings.CreateListing;
 using CampusMarket.Api.Features.Listings.DeleteListing;
 using CampusMarket.Api.Features.Listings.GetListingById;
@@ -17,6 +18,7 @@ public static class ListingsModule
         services.AddScoped<ICommandHandler<UpdateListingCommand, UpdateListingResponse>, UpdateListingHandler>();
         services.AddScoped<ICommandHandler<DeleteListingCommand>, DeleteListingHandler>();
         services.AddScoped<ICommandHandler<PublishListingCommand, PublishListingResponse>, PublishListingHandler>();
+        services.AddScoped<ICommandHandler<ConfirmSaleCommand, ConfirmSaleResponse>, ConfirmSaleHandler>();
         services.AddScoped<IQueryHandler<GetListingByIdQuery, GetListingByIdResponse>, GetListingByIdHandler>();
         services.AddScoped<IQueryHandler<GetListingsQuery, GetListingsResponse>, GetListingsHandler>();
         return services;

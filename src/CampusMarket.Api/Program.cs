@@ -30,7 +30,12 @@ builder.Services.AddScoped<ReserveListingHandler>();
 // Listings: every handler registered against its CQRS interface.
 builder.Services.AddListingsHandlers();
 
+// CORS — lets the frontend (served from another port) call the API in development.
+builder.Services.AddCors(options =>
+    options.AddDefaultPolicy(policy => policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
+
 var app = builder.Build();
+app.UseCors();
 
 // Feature endpoints (one vertical slice each, endpoints hold no logic).
 app.MapMembersEndpoints();       // group /api/v1/members: CreateMember, GetMemberById, GetMembers, UpdateMember, DeleteMember

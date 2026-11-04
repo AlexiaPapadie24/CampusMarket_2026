@@ -7,4 +7,5 @@ public sealed record GetListingsQuery(
     decimal? MinPrice,
     decimal? MaxPrice,
     int Page,
-    int PageSize);
+    int PageSize,
+    Guid? SellerId = null);

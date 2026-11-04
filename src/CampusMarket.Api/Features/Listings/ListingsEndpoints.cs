@@ -1,4 +1,5 @@
 using CampusMarket.Api.Common;
+using CampusMarket.Api.Features.Listings.ConfirmSale;
 using CampusMarket.Api.Features.Listings.CreateListing;
 using CampusMarket.Api.Features.Listings.DeleteListing;
 using CampusMarket.Api.Features.Listings.GetListingById;
@@ -24,6 +25,7 @@ public static class ListingsEndpoints
         group.MapUpdateListingEndpoint();   // PUT    /api/v1/listings/{id}
         group.MapDeleteListingEndpoint();   // DELETE /api/v1/listings/{id}
         group.MapPublishListingEndpoint();  // POST   /api/v1/listings/{id}/publish
+        group.MapConfirmSaleEndpoint();     // POST   /api/v1/listings/{id}/confirm-sale
 
         return app;
     }
