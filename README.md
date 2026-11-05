@@ -6,6 +6,8 @@
 > 1. **Run the API:** `dotnet run --project src/CampusMarket.Api` (listens on `http://localhost:5080`, every route starts with `/api/v1`, in-memory storage by default).
 > 2. **Import the Postman collections:** in Postman choose **Import** and select the collection files from the `postman/` folder.
 > 3. **Run the requests** top to bottom in each folder, or use **Run collection** (details in [14. Running the Project](#14-running-the-project)).
+>
+> **Frontend:** `python3 -m http.server 5500 --directory frontend`, then open `http://localhost:5500/`. The API must be running on `http://localhost:5080`; that origin is already allowed by CORS.
 
 ---
 
@@ -60,8 +62,8 @@ CampusMarket lets students sell and buy used study materials on campus.
 - Browse listings with category and price filters, with paging.
 - Reserve a listing. The reservation holds the item for **48 hours**.
 
-> **Implemented in this iteration:** members CRUD, listings CRUD and publish, and reservations with 48h expiry and R8.
-> **Planned:** cancel/confirm reservation, my reservations and the AI price suggestion (UC3, UC8–UC10).
+> **Implemented in this iteration:** members CRUD, listings CRUD and publish, reservations with 48h expiry and R8, confirm sale, the baseline price suggestion and the static frontend.
+> **Planned:** cancel reservation, my reservations and the ML.NET model behind the price suggestion (UC3, UC8–UC10).
 
 ### Hard rule
 
@@ -87,6 +89,7 @@ The suggestion is advisory only. The seller always sets the final price.
 | Time | `TimeProvider` for all clock-dependent logic |
 | Machine learning | ML.NET (`Microsoft.ML`, `Microsoft.ML.FastTree`) |
 | Testing | xUnit with hand-written fakes, `FixedTimeProvider`, `WebApplicationFactory`, coverlet + ReportGenerator |
+| Frontend | Plain HTML + CSS + JavaScript, no build step (served as static files) |
 | API testing | Postman collections |
 
 ---
@@ -548,9 +551,10 @@ CampusMarket/
 │       ├── Infrastructure/      in-memory repositories + Ef/ (AppDbContext, repositories, UnitOfWork)
 │       ├── Features/
 │       │   ├── Members/         CreateMember, GetMembers, GetMemberById, UpdateMember, DeleteMember
-│       │   ├── Listings/        CreateListing, GetListings, GetListingById, UpdateListing, DeleteListing, PublishListing
-│       │   └── Reservations/    ReserveListing (CancelReservation, ConfirmSale, GetMyReservations planned)
+│       │   ├── Listings/        CreateListing, GetListings, GetListingById, UpdateListing, DeleteListing, PublishListing, ConfirmSale, SuggestPrice
+│       │   └── Reservations/    ReserveListing (CancelReservation, GetMyReservations planned)
 │       └── Program.cs
+├── frontend/                    index, listings, seller and price-suggestion pages; api.js; style.css
 ├── tests/
 │   ├── CampusMarket.UnitTests/
 │   └── CampusMarket.IntegrationTests/
@@ -578,16 +582,16 @@ All public routes are versioned under `/api/v1`. The prefix is defined once in
 | `PUT` | `/api/v1/members/{id}` | UpdateMember | 200 | Implemented |
 | `DELETE` | `/api/v1/members/{id}` | DeleteMember | 204 | Implemented |
 | `POST` | `/api/v1/listings` | CreateListing | 201 | Implemented |
-| `GET` | `/api/v1/listings?category=&minPrice=&maxPrice=&page=&pageSize=` | GetListings | 200 | Implemented |
+| `GET` | `/api/v1/listings?category=&minPrice=&maxPrice=&page=&pageSize=&sellerId=` | GetListings | 200 | Implemented |
 | `GET` | `/api/v1/listings/{id}` | GetListingById | 200 | Implemented |
 | `PUT` | `/api/v1/listings/{id}` | UpdateListing | 200 | Implemented |
 | `DELETE` | `/api/v1/listings/{id}` | DeleteListing | 204 | Implemented |
 | `POST` | `/api/v1/listings/{id}/publish` | PublishListing | 200 | Implemented |
 | `POST` | `/api/v1/listings/{id}/reservations` | ReserveListing | 201 | Implemented |
 | `POST` | `/api/v1/reservations/{id}/cancel` | CancelReservation | 200 | Planned |
-| `POST` | `/api/v1/listings/{id}/confirm-sale` | ConfirmSale | 200 | Planned |
+| `POST` | `/api/v1/listings/{id}/confirm-sale` | ConfirmSale | 200 | Implemented |
 | `GET` | `/api/v1/members/{id}/reservations` | GetMyReservations | 200 | Planned |
-| `POST` | `/api/v1/listings/price-suggestion` | SuggestPrice (AI) | 200 | Planned |
+| `POST` | `/api/v1/listings/price-suggestion` | SuggestPrice (baseline) | 200 | Implemented |
 
 `pageSize` is capped at 100; values below 1 fall back to the default of 20.
 
@@ -600,7 +604,7 @@ All public routes are versioned under `/api/v1`. The prefix is defined once in
 | Not found | 404 Not Found |
 | Conflict / concurrency | 409 Conflict |
 
-### Example — price suggestion (planned)
+### Example — price suggestion
 
 **Request**
 
@@ -614,14 +618,16 @@ POST /api/v1/listings/price-suggestion
 }
 ```
 
-**Response**
+**Response (baseline while the ML model is unavailable)**
 
 ```json
 {
-  "suggestedPrice": 1850,
-  "min": 1620,
-  "max": 2080,
-  "mode": "model"
+  "suggestedPrice": 1463.00,
+  "min": 1243.55,
+  "max": 1682.45,
+  "rmse": 219.45,
+  "mode": "baseline",
+  "sampleSize": 0
 }
 ```
 
@@ -629,7 +635,7 @@ POST /api/v1/listings/price-suggestion
 
 ## 9. AI Module — SuggestPrice
 
-> **Status:** planned. The `SuggestPrice` slice and the ML.NET tools are not part of this iteration; the design below is the target.
+> **Status:** the `SuggestPrice` endpoint and the frontend widget are implemented with a deterministic **baseline** (`mode: "baseline"`). The ML.NET model and the Train/Evaluate tools are still planned; the contract below is already stable.
 
 ### 9.1 Model
 
@@ -704,7 +710,7 @@ If the model does not outperform the baseline, this is reported as a result rath
 | **Unit** | Domain rules R1–R7; handlers with hand-written fake repositories; 48h expiry; validation and response mapping; in-memory R8 transition | xUnit, hand-written fakes, `FixedTimeProvider` |
 | **Integration** | Real SQLite through `WebApplicationFactory`: HTTP CRUD persistence, duplicate email, reservation flow, and **R8 concurrency** (two parallel reservations → exactly one `201` and one `409`) | xUnit, `WebApplicationFactory` |
 | **API** | Every implemented endpoint: happy path and main error cases | Postman collections |
-| **AI** | Planned; handlers will be tested with `FakePriceSuggester`, model quality by the Evaluate tool | xUnit, Evaluate tool |
+| **AI** | Baseline endpoint implemented; the ML.NET model is planned and will be tested with a deterministic fake, model quality by the Evaluate tool | xUnit, Evaluate tool |
 
 **Unit tests and coverage.** Run `dotnet test tests/CampusMarket.UnitTests/CampusMarket.UnitTests.csproj` to execute the suite.
 Add `/p:CollectCoverage=true` to that command to collect line and branch coverage in `tests/CampusMarket.UnitTests/TestResults/coverage/coverage.cobertura.xml`.
@@ -799,8 +805,9 @@ gantt
 
 ## 14. Running the Project
 
-**Prerequisites:** .NET 10 SDK and Postman.
+**Prerequisites:** .NET 10 SDK, Postman, and Python 3 (only to serve the static frontend).
 
 1. **Run the API.** From the repository root, run `dotnet run --project src/CampusMarket.Api`. The API listens on `http://localhost:5080`, and every route starts with `/api/v1`. The default provider is in-memory, so data resets on every restart; set `Persistence__Provider=EfCore` to use SQLite instead (for example `Persistence__Provider=EfCore dotnet run --project src/CampusMarket.Api`).
 2. **Import the Postman collections.** In Postman, choose **Import** and select all the collection files from the `postman/` folder (`CampusMarket.postman_collection.json`, `CampusMarket.Listings.postman_collection.json` and `CampusMarket.EFCore-SQLite-Demo.postman_collection.json`). Each collection already sets `baseUrl` to `http://localhost:5080`.
 3. **Run the requests.** With the API running, open a collection folder and send its requests from top to bottom, because the `Setup` requests create the data the later ones use. To run everything at once, right-click a collection, choose **Run collection** and press **Run**; every request has tests that report pass or fail.
+4. **Run the frontend.** The frontend is plain HTML/CSS/JavaScript with no build step. From the repository root, run `python3 -m http.server 5500 --directory frontend` and open `http://localhost:5500/`. The API must be running on `http://localhost:5080`; `http://localhost:5500` is already in `Cors:AllowedOrigins`. The price suggestion page is `http://localhost:5500/price-suggestion.html`.

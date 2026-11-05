@@ -1063,6 +1063,83 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Price Suggestion",
+      "item": [
+        {
+          "name": "Price Suggestion - Happy Path (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/listings/price-suggestion",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"Laptops\",\n  \"condition\": \"Good\",\n  \"ageInMonths\": 24,\n  \"originalPrice\": 3500\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Suggestion is positive\", function () { pm.expect(body.suggestedPrice).to.be.above(0); });",
+                  "pm.test(\"Range contains the suggestion\", function () { pm.expect(body.min).to.be.at.most(body.suggestedPrice); pm.expect(body.max).to.be.at.least(body.suggestedPrice); });",
+                  "pm.test(\"Mode is baseline while the model is unavailable\", function () { pm.expect(body.mode).to.eql(\"baseline\"); });",
+                  "pm.test(\"RMSE is positive\", function () { pm.expect(body.rmse).to.be.above(0); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Price Suggestion - Invalid Original Price (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/listings/price-suggestion",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"Laptops\",\n  \"condition\": \"Good\",\n  \"ageInMonths\": 24,\n  \"originalPrice\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Error code is Validation.Invalid\", function () { pm.expect(pm.response.json().code).to.eql(\"Validation.Invalid\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [

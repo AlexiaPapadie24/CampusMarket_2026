@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CampusMarket</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<nav>
+    <a class="brand active" href="index.html" aria-current="page">CampusMarket</a>
+    <a href="listings.html">Listings</a>
+    <a href="my-listings.html">My listings</a>
+    <a href="listing-form.html">New listing</a>
+    <a href="price-suggestion.html">Price suggestion</a>
+    <label class="member">Current member <select id="member-picker"></select></label>
+</nav>
+
+<header class="hero">
+    <p class="eyebrow">Second-hand marketplace for students</p>
+    <h1>Buy, sell and price your campus stuff.</h1>
+    <p>Browse active listings, manage your own drafts, or get an indicative price before you publish.</p>
+</header>
+
+<p id="error" class="error" hidden></p>
+
+<section class="cards" aria-label="Main sections">
+    <a class="card" href="listings.html">
+        <h2>Browse listings</h2>
+        <p>Textbooks, problem sets, laptops and lab equipment from other students.</p>
+        <span>Open listings &rarr;</span>
+    </a>
+    <a class="card" href="my-listings.html">
+        <h2>My listings</h2>
+        <p>Edit, publish, delete or confirm the sale of your own listings.</p>
+        <span>Open my listings &rarr;</span>
+    </a>
+    <a class="card" href="price-suggestion.html">
+        <h2>Price suggestion</h2>
+        <p>Get an indicative asking price and a range before creating a listing.</p>
+        <span>Estimate a price &rarr;</span>
+    </a>
+    <a class="card" href="listing-form.html">
+        <h2>New listing</h2>
+        <p>Create a draft listing and set your own final asking price.</p>
+        <span>Create a draft &rarr;</span>
+    </a>
+</section>
+
+<script src="js/api.js"></script>
+<script src="js/home.js"></script>
+</body>
+</html>
