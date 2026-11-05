@@ -29,7 +29,7 @@ last one: residual lines that coverlet cannot exclude individually.
 | 7 | `System.Text.RegularExpressions.Generated.*` | `Exclude` | Source-generated regex implementation, not hand-written. |
 | 8 | `GeneratedCodeAttribute`, `CompilerGeneratedAttribute` | `ExcludeByAttribute` | Compiler-synthesised members (record members, async state machines). |
 | 9 | `**/obj/**/*.cs` | `ExcludeByFile` | Build-generated sources under `obj/` (assembly attributes and generated files); not source code. |
-| 10 | `CreateListingHandler.cs:55`, `CreateMemberHandler.cs:34`, `UpdateMemberHandler.cs:38` | not configurable | Defensive re-checks after the slice validators. Each validator applies the same rules as the domain factory/update method, so these branches are unreachable through the handlers. They are kept as guards and are the only uncovered lines in the unit scope. |
+| 10 | `CreateListingHandler.cs:55`, `CreateMemberHandler.cs:34`, `UpdateMemberHandler.cs:38`, `SuggestPriceHandler.cs:95` | not configurable | Defensive re-checks after the slice validators. Each validator applies the same rules as the domain factory/update method, so these branches are unreachable through the handlers. `SuggestPriceHandler.cs:95` is the default arm of the condition-factor switch, unreachable because the query validator rejects unknown enum values. They are kept as guards and are the only uncovered business lines in the unit scope. |
 
 ## DTOs and mapping classes
 
@@ -43,13 +43,13 @@ excluding them would hide real coverage instead of protecting the metric.
 
 | Scope | Lines | Branches | Methods | Tests |
 |---|---:|---:|---:|---:|
-| **Unit** | **99.6%** (838/841) | **97.5%** (280/287) | **100%** (118/118) | 272 |
-| Integration | 60.2% (859/1425) | 32.5% (132/405) | 62.9% (131/208) | 4 |
-| Combined | **86.9%** (1239/1425) | **77.5%** (314/405) | **88.9%** (185/208) | 276 |
+| **Unit** | **99.4%** (1001/1007) | **97.36%** (332/341) | **99.2%** | 296 |
+| Integration | 70.99% (1175/1655) | 41.29% (197/477) | 76.0% | 18 |
+| Combined | **90.9%** (1506/1655) | **81.5%** (389/477) | **93%** (213/229) | 314 |
 
-The integration and combined scopes are lower because only four end-to-end tests exist; they cover the
-main EF Core/HTTP paths (including R8 concurrency), not every branch. The unit scope is the number the
-unit-testing deliverable reports.
+The integration and combined scopes are lower because the integration suite has 18 end-to-end tests;
+they cover the main EF Core/HTTP paths (including R8 concurrency) and the new price-suggestion
+contract, not every branch. The unit scope is the number the unit-testing deliverable reports.
 
 ## Reproducing
 

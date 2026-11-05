@@ -1,0 +1,157 @@
+using CampusMarket.Api.Common;
+using CampusMarket.Api.Domain;
+using CampusMarket.Api.Domain.ValueObjects;
+using CampusMarket.Api.Features.Listings.SuggestPrice;
+using CampusMarket.Api.Infrastructure;
+using FluentAssertions;
+using Xunit;
+
+namespace CampusMarket.UnitTests.Features.Listings;
+
+public class SuggestPriceHandlerTests
+{
+    private readonly InMemoryListingRepository _listings = new();
+
+    private SuggestPriceHandler Handler() => new(_listings);
+
+    private static SuggestPriceQuery Query(
+        Category category = Category.Laptops,
+        Condition condition = Condition.Good,
+        int ageInMonths = 24,
+        decimal originalPrice = 3500m)
+        => new(category, condition, ageInMonths, originalPrice);
+
+    private static Listing ListingWithPrice(decimal price, Category category = Category.Laptops)
+        => Listing.CreateDraft(
+            Guid.NewGuid(),
+            "Comparable listing",
+            category,
+            Condition.Good,
+            Money.Create(price).Value,
+            Money.Create(price * 2).Value,
+            12).Value;
+
+    private static Listing SoldListing(decimal soldPrice, Category category = Category.Laptops)
+    {
+        var listing = ListingWithPrice(soldPrice, category);
+        listing.Publish();
+        var reservation = listing.Reserve(Guid.NewGuid(), DateTimeOffset.UtcNow).Value;
+        listing.MarkSold(reservation, Money.Create(soldPrice).Value);
+        return listing;
+    }
+
+    [Fact]
+    public async Task Given_SuggestPrice_When_NoComparableListingsExist_Then_UsesConditionAndAgeBaseline()
+    {
+        var result = await Handler().HandleAsync(Query());
+
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.SuggestedPrice).Should().Be(1463.00m);
+        (result.Value.Rmse).Should().Be(219.45m);
+        (result.Value.Min).Should().Be(1243.55m);
+        (result.Value.Max).Should().Be(1682.45m);
+        (result.Value.Mode).Should().Be("baseline");
+        (result.Value.SampleSize).Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(Condition.New, 0, 1000, 750.00)]
+    [InlineData(Condition.Worn, 50, 1000, 175.00)]
+    public async Task Given_SuggestPrice_When_NoComparableListingsExist_Then_AppliesTheConditionFactor(
+        Condition condition,
+        int ageInMonths,
+        decimal originalPrice,
+        decimal expectedPrice)
+    {
+        var result = await Handler().HandleAsync(
+            Query(condition: condition, ageInMonths: ageInMonths, originalPrice: originalPrice));
+
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.SuggestedPrice).Should().Be(expectedPrice);
+    }
+
+    [Fact]
+    public async Task Given_SuggestPrice_When_SoldListingsExist_Then_UsesTheirAverageAndRmse()
+    {
+        await _listings.AddAsync(SoldListing(100m));
+        await _listings.AddAsync(SoldListing(200m));
+
+        var result = await Handler().HandleAsync(Query());
+
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.SuggestedPrice).Should().Be(150m);
+        (result.Value.Rmse).Should().Be(50m);
+        (result.Value.Min).Should().Be(100m);
+        (result.Value.Max).Should().Be(200m);
+        (result.Value.SampleSize).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Given_SuggestPrice_When_OnlyActiveListingsExist_Then_UsesTheirAskingPrices()
+    {
+        var first = ListingWithPrice(100m);
+        var second = ListingWithPrice(300m);
+        first.Publish();
+        second.Publish();
+        await _listings.AddAsync(first);
+        await _listings.AddAsync(second);
+
+        var result = await Handler().HandleAsync(Query());
+
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.SuggestedPrice).Should().Be(200m);
+        (result.Value.Rmse).Should().Be(100m);
+        (result.Value.SampleSize).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Given_SuggestPrice_When_ComparableListingsAreInAnotherCategory_Then_UsesTheFallback()
+    {
+        await _listings.AddAsync(SoldListing(100m, Category.Textbooks));
+
+        var result = await Handler().HandleAsync(Query());
+
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.SampleSize).Should().Be(0);
+        (result.Value.SuggestedPrice).Should().Be(1463.00m);
+    }
+
+    [Fact]
+    public async Task Given_SuggestPrice_When_AgeIsOutOfRange_Then_ReturnsValidationError()
+    {
+        ResultAssert.Failed(
+            await Handler().HandleAsync(Query(ageInMonths: -1)),
+            ErrorType.Validation,
+            "Validation.Invalid");
+        ResultAssert.Failed(
+            await Handler().HandleAsync(Query(ageInMonths: Listing.MaxAgeInMonths + 1)),
+            ErrorType.Validation,
+            "Validation.Invalid");
+    }
+
+    [Fact]
+    public async Task Given_SuggestPrice_When_OriginalPriceIsInvalid_Then_ReturnsValidationError()
+    {
+        ResultAssert.Failed(
+            await Handler().HandleAsync(Query(originalPrice: 0m)),
+            ErrorType.Validation,
+            "Validation.Invalid");
+        ResultAssert.Failed(
+            await Handler().HandleAsync(Query(originalPrice: 1_000_001m)),
+            ErrorType.Validation,
+            "Validation.Invalid");
+    }
+
+    [Fact]
+    public async Task Given_SuggestPrice_When_CategoryOrConditionIsInvalid_Then_ReturnsValidationError()
+    {
+        ResultAssert.Failed(
+            await Handler().HandleAsync(Query(category: (Category)999)),
+            ErrorType.Validation,
+            "Validation.Invalid");
+        ResultAssert.Failed(
+            await Handler().HandleAsync(Query(condition: (Condition)999)),
+            ErrorType.Validation,
+            "Validation.Invalid");
+    }
+}
