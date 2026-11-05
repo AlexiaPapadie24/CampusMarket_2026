@@ -1,0 +1,109 @@
+using CampusMarket.Api.Common;
+using CampusMarket.Api.Common.Cqrs;
+using CampusMarket.Api.Domain;
+using CampusMarket.Api.Domain.Listings;
+
+namespace CampusMarket.Api.Features.Listings.SuggestPrice;
+
+/// <summary>
+/// Baseline implementation of the price suggester. It uses sold prices for the category when
+/// available, then active asking prices, and finally a deterministic fallback based on the
+/// original price, condition and age. The ML.NET model can replace this handler later without
+/// changing the HTTP contract.
+/// </summary>
+public sealed class SuggestPriceHandler : IQueryHandler<SuggestPriceQuery, SuggestPriceResponse>
+{
+    private const decimal DefaultErrorRatio = 0.15m;
+    private const decimal MaxPrice = 1_000_000m;
+    private const string BaselineMode = "baseline";
+
+    private readonly IListingRepository _listings;
+
+    public SuggestPriceHandler(IListingRepository listings) => _listings = listings;
+
+    public async Task<Result<SuggestPriceResponse>> HandleAsync(
+        SuggestPriceQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        var errors = Validate(query);
+        if (errors.Count > 0)
+            return Result<SuggestPriceResponse>.Failure(Error.Validation(string.Join(" ", errors)));
+
+        var all = await _listings.GetAllAsync(cancellationToken);
+
+        var soldPrices = all
+            .Where(l => l.Category == query.Category && l.Status == ListingStatus.Sold && l.SoldPrice is not null)
+            .Select(l => l.SoldPrice!.Amount)
+            .ToList();
+
+        var comparablePrices = soldPrices.Count > 0
+            ? soldPrices
+            : all
+                .Where(l => l.Category == query.Category && l.Status == ListingStatus.Active)
+                .Select(l => l.AskingPrice.Amount)
+                .ToList();
+
+        var sampleSize = comparablePrices.Count;
+        var suggestedPrice = sampleSize > 0
+            ? comparablePrices.Average()
+            : EstimateFromOriginalPrice(query.OriginalPrice, query.Condition, query.AgeInMonths);
+
+        var rmse = sampleSize > 1
+            ? StandardDeviation(comparablePrices, suggestedPrice)
+            : suggestedPrice * DefaultErrorRatio;
+
+        suggestedPrice = Round(suggestedPrice);
+        rmse = Round(Math.Max(rmse, 1m));
+
+        return Result<SuggestPriceResponse>.Success(new SuggestPriceResponse(
+            suggestedPrice,
+            Round(Math.Max(0m, suggestedPrice - rmse)),
+            Round(Math.Min(MaxPrice, suggestedPrice + rmse)),
+            rmse,
+            BaselineMode,
+            sampleSize));
+    }
+
+    private static List<string> Validate(SuggestPriceQuery query)
+    {
+        var errors = new List<string>();
+
+        if (!Enum.IsDefined(query.Category))
+            errors.Add("Category is invalid.");
+
+        if (!Enum.IsDefined(query.Condition))
+            errors.Add("Condition is invalid.");
+
+        if (query.AgeInMonths < 0 || query.AgeInMonths > Listing.MaxAgeInMonths)
+            errors.Add($"Age must be between 0 and {Listing.MaxAgeInMonths} months.");
+
+        if (query.OriginalPrice <= 0)
+            errors.Add("Original price must be greater than zero.");
+        else if (query.OriginalPrice > MaxPrice)
+            errors.Add("Original price is too large.");
+
+        return errors;
+    }
+
+    private static decimal EstimateFromOriginalPrice(decimal originalPrice, Condition condition, int ageInMonths)
+    {
+        var conditionFactor = condition switch
+        {
+            Condition.New => 0.75m,
+            Condition.Good => 0.55m,
+            Condition.Worn => 0.35m,
+            _ => 0.50m
+        };
+
+        var depreciation = Math.Max(0.10m, 1m - (0.01m * ageInMonths));
+        return originalPrice * conditionFactor * depreciation;
+    }
+
+    private static decimal StandardDeviation(IReadOnlyList<decimal> values, decimal mean)
+    {
+        var variance = values.Sum(value => (value - mean) * (value - mean)) / values.Count;
+        return (decimal)Math.Sqrt((double)variance);
+    }
+
+    private static decimal Round(decimal value) => decimal.Round(value, 2, MidpointRounding.AwayFromZero);
+}
