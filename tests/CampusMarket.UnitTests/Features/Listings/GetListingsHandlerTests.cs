@@ -146,4 +146,23 @@ public class GetListingsHandlerTests
         (summary.Status).Should().Be(ListingStatus.Active);
         (response.TotalCount).Should().Be(1);
     }
+
+    [Fact]
+    public async Task Given_SellerId_When_Handling_Then_ReturnsAllListingsOfThatSellerWhateverTheStatus()
+    {
+        var sellerId = Guid.NewGuid();
+        var draft = TestData.InStatus(sellerId, ListingStatus.Draft);
+        var reserved = TestData.InStatus(sellerId, ListingStatus.Reserved);
+        var sold = TestData.InStatus(sellerId, ListingStatus.Sold);
+        await _listings.AddAsync(draft);
+        await _listings.AddAsync(reserved);
+        await _listings.AddAsync(sold);
+        await AddActiveAsync("Someone else's book", Category.Textbooks, 30m);
+
+        var result = await _handler.HandleAsync(
+            new GetListingsQuery(null, null, null, 1, 20, sellerId));
+
+        (result.Value.Items.Select(i => i.Id)).Should().BeEquivalentTo(new[] { draft.Id, reserved.Id, sold.Id });
+        (result.Value.TotalCount).Should().Be(3);
+    }
 }

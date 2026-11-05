@@ -25,8 +25,11 @@ public sealed class GetListingsHandler : IQueryHandler<GetListingsQuery, GetList
         var all = await _listings.GetAllAsync(cancellationToken);
 
         // UC5 — buyers only see Active listings.
+        // With a SellerId the seller sees all of their own listings, whatever the status.
         var filtered = all
-            .Where(l => l.Status == ListingStatus.Active)
+            .Where(l => query.SellerId is null
+                ? l.Status == ListingStatus.Active
+                : l.SellerId == query.SellerId)
             .Where(l => query.Category is null || l.Category == query.Category)
             .Where(l => query.MinPrice is null || l.AskingPrice.Amount >= query.MinPrice)
             .Where(l => query.MaxPrice is null || l.AskingPrice.Amount <= query.MaxPrice)
