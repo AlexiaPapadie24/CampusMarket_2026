@@ -1,0 +1,24 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/listings"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "sellerId": "{{$guid}}",
+      "title": "Scientific calculator",
+      "category": "Other",
+      "condition": "Good",
+      "originalPrice": 100,
+      "askingPrice": 50,
+      "ageInMonths": 12
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status is 404", function () { pm.response.to.have.status(404); });
+      pm.test("Error code is Member.NotFound", function () { pm.expect(pm.response.json().code).to.eql("Member.NotFound"); });
+    language: text/javascript
+order: 4000

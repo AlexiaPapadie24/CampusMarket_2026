@@ -28,7 +28,7 @@ async function loadForEdit() {
         document.getElementById("asking-price").value = listing.askingPrice;
         document.getElementById("age").value = listing.ageInMonths;
     } catch (error) {
-        showError(error.message);
+        showError(getErrorMessage(error));
     }
 }
 
@@ -51,11 +51,11 @@ document.getElementById("listing-form").addEventListener("submit", async (event)
         }
         window.location.href = "my-listings.html";
     } catch (error) {
-        showError(error.message); // e.g. 400 "Asking price must be greater than zero."
+        showError(getErrorMessage(error));
     }
 });
 
-loadMemberPicker().catch((error) => showError(error.message));
+loadMemberPicker().catch((error) => showError(getErrorMessage(error)));
 if (listingId) {
     void loadForEdit();
 }

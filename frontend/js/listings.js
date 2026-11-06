@@ -25,7 +25,7 @@ async function loadListings() {
         const data = await apiGet("/listings?" + params.toString());
         renderListings(data);
     } catch (error) {
-        showError(error.message);
+        showError(getErrorMessage(error));
     } finally {
         document.getElementById("loading").hidden = true;
     }
@@ -71,5 +71,5 @@ document.getElementById("next").addEventListener("click", () => {
     void loadListings();
 });
 
-loadMemberPicker().catch((error) => showError(error.message));
+loadMemberPicker().catch((error) => showError(getErrorMessage(error)));
 void loadListings();

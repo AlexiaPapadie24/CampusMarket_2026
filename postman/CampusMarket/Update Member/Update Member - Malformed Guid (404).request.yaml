@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/members/not-a-guid"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "X",
+      "email": "x-{{$guid}}@campus.edu"
+    }
+scripts:
+  - type: afterResponse
+    code: pm.test("Status is 404", function () { pm.response.to.have.status(404); });
+    language: text/javascript
+order: 7000

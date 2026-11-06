@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/listings?page=1&pageSize=1"
+method: GET
+queryParams:
+  page: "1"
+  pageSize: "1"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status is 200", function () { pm.response.to.have.status(200); });
+      pm.test("At most one item on the page", function () { pm.expect(pm.response.json().items.length).to.be.at.most(1); });
+      pm.test("Paging info is echoed back", function () { pm.expect(pm.response.json().page).to.eql(1); pm.expect(pm.response.json().pageSize).to.eql(1); });
+    language: text/javascript
+order: 9000

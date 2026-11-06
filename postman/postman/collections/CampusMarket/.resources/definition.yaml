@@ -1,9 +1,0 @@
-$kind: collection
-description: CampusMarket API collection. Update/Delete Listing and Member slices. Run each folder top to bottom.
-variables:
-  baseUrl: http://localhost:5080
-  createMemberEmail: ""
-  memberId: ""
-  sellerId: ""
-  listingId: ""
-  buyerId: ""

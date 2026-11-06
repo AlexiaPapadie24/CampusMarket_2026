@@ -4,11 +4,12 @@ workspace:
 
 localResources:
   collections:
-    - ../CampusMarket.postman_collection.json
+    - ../CampusMarket
 
 # Each entry here maps a local resource to one or more corresponding objects in Postman Cloud
 
 cloudResources:
   collections:
-    ../postman/collections/CampusMarket: b26dec78-21d6-42b7-991f-2fb28f7f9e5c
-    ../postman/collections/CampusMarket - EF Core SQLite Demo: b5bbd7ae-b7c5-4840-9015-bdca77aeecaf
+    ../CampusMarket: c4a9a6e2-8c1b-4f5e-9d2a-3b7c1e0f5a44
+    ../postman/collections/CampusMarket - Listings: e9081668-8f4f-4fab-a1fb-2ac5d60904d5
+    ../postman/collections/CampusMarket - EF Core SQLite Demo: 24d80e22-0f56-464b-87a5-ed05a5c7d78b

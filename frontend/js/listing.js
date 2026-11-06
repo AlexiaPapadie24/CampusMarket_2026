@@ -22,11 +22,11 @@ async function loadListing() {
 
         document.getElementById("details").hidden = false;
     } catch (error) {
-        showError(error.message); // e.g. 404 "Listing not found"
+        showError(getErrorMessage(error));
     } finally {
         document.getElementById("loading").hidden = true;
     }
 }
 
-loadMemberPicker().catch((error) => showError(error.message));
+loadMemberPicker().catch((error) => showError(getErrorMessage(error)));
 void loadListing();

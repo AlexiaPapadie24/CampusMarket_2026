@@ -21,7 +21,7 @@ async function loadMyListings() {
         const data = await apiGet("/listings?sellerId=" + sellerId + "&pageSize=100");
         renderMyListings(data.items);
     } catch (error) {
-        showError(error.message);
+        showError(getErrorMessage(error));
     } finally {
         document.getElementById("loading").hidden = true;
     }
@@ -98,10 +98,10 @@ async function runAction(action, successMessage) {
         await action();
         showMessage(successMessage);
     } catch (error) {
-        showError(error.message);
+        showError(getErrorMessage(error));
     }
     await loadMyListings();
 }
 
-loadMemberPicker(loadMyListings).catch((error) => showError(error.message));
+loadMemberPicker(loadMyListings).catch((error) => showError(getErrorMessage(error)));
 void loadMyListings();

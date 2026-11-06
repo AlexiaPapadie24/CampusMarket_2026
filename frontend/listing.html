@@ -9,6 +9,7 @@
 <body>
 <nav>
     <a class="brand" href="index.html">CampusMarket</a>
+    <a href="members.html">Members</a>
     <a href="listings.html">Listings</a>
     <a href="my-listings.html">My listings</a>
     <a href="listing-form.html">New listing</a>
@@ -16,8 +17,8 @@
     <label class="member">Current member <select id="member-picker"></select></label>
 </nav>
 
-<p id="error" class="error" hidden></p>
-<p id="loading">Loading...</p>
+<p id="error" class="error" role="alert" aria-live="assertive" hidden></p>
+<p id="loading" role="status" aria-live="polite">Loading listing...</p>
 
 <div id="details" hidden>
     <h1 id="title">Listing</h1>
