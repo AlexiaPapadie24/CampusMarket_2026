@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CampusMarket - Listing</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<nav>
+    <a class="brand" href="index.html">CampusMarket</a>
+    <a href="listings.html">Listings</a>
+    <a href="my-listings.html">My listings</a>
+    <a href="listing-form.html">New listing</a>
+    <a href="price-suggestion.html">Price suggestion</a>
+    <label class="member">Current member <select id="member-picker"></select></label>
+</nav>
+
+<p id="error" class="error" hidden></p>
+<p id="loading">Loading...</p>
+
+<div id="details" hidden>
+    <h1 id="title">Listing</h1>
+    <table>
+        <tr><th>Category</th><td id="category"></td></tr>
+        <tr><th>Condition</th><td id="condition"></td></tr>
+        <tr><th>Asking price</th><td id="asking-price"></td></tr>
+        <tr><th>Original price</th><td id="original-price"></td></tr>
+        <tr><th>Age</th><td id="age"></td></tr>
+        <tr><th>Status</th><td id="status"></td></tr>
+        <tr><th>Sold price</th><td id="sold-price"></td></tr>
+    </table>
+</div>
+
+<p><a href="listings.html">&larr; Back to listings</a></p>
+
+<script src="js/api.js"></script>
+<script src="js/listing.js"></script>
+</body>
+</html>

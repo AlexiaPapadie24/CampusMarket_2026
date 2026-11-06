@@ -42,7 +42,8 @@ jobs:
             /o:"alexiapapadie24" \
             /d:sonar.token="${SONAR_TOKEN}" \
             /d:sonar.host.url="https://sonarcloud.io" \
-            /d:sonar.cs.opencover.reportsPaths="tests/CampusMarket.UnitTests/TestResults/coverage/coverage.opencover.xml,tests/CampusMarket.IntegrationTests/TestResults/coverage/coverage.opencover.xml"
+            /d:sonar.cs.opencover.reportsPaths="tests/CampusMarket.UnitTests/TestResults/coverage/coverage.opencover.xml,tests/CampusMarket.IntegrationTests/TestResults/coverage/coverage.opencover.xml" \
+            /d:sonar.coverage.exclusions="frontend/**"
 
           dotnet build CampusMarket.slnx --configuration Release
 

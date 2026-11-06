@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CampusMarket - Listing form</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<nav>
+    <a class="brand" href="index.html">CampusMarket</a>
+    <a href="listings.html">Listings</a>
+    <a href="my-listings.html">My listings</a>
+    <a class="active" href="listing-form.html" aria-current="page">New listing</a>
+    <a href="price-suggestion.html">Price suggestion</a>
+    <label class="member">Current member <select id="member-picker"></select></label>
+</nav>
+
+<h1 id="form-title">New draft listing</h1>
+
+<p id="error" class="error" hidden></p>
+
+<form id="listing-form" class="listing-form">
+    <label>Title <input id="title" required></label>
+    <label>Category
+        <select id="category">
+            <option>Textbooks</option>
+            <option>ProblemSets</option>
+            <option>Laptops</option>
+            <option>LabEquipment</option>
+            <option>Other</option>
+        </select>
+    </label>
+    <label>Condition
+        <select id="condition">
+            <option>New</option>
+            <option>Good</option>
+            <option>Worn</option>
+        </select>
+    </label>
+    <label>Original price <input id="original-price" type="number" min="0" step="0.01" required></label>
+    <label>Asking price <input id="asking-price" type="number" min="0" step="0.01" required></label>
+    <label>Age in months <input id="age" type="number" min="0" step="1" required></label>
+    <button type="submit" id="save">Save draft</button>
+</form>
+
+<p><a href="my-listings.html">&larr; Back to my listings</a></p>
+
+<script src="js/api.js"></script>
+<script src="js/listing-form.js"></script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CampusMarket - My listings</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<nav>
+    <a class="brand" href="index.html">CampusMarket</a>
+    <a href="listings.html">Listings</a>
+    <a class="active" href="my-listings.html" aria-current="page">My listings</a>
+    <a href="listing-form.html">New listing</a>
+    <a href="price-suggestion.html">Price suggestion</a>
+    <label class="member">Current member <select id="member-picker"></select></label>
+</nav>
+
+<h1>My listings</h1>
+<p><a href="listing-form.html">+ New draft listing</a></p>
+
+<p id="error" class="error" hidden></p>
+<p id="message" class="message" hidden></p>
+<p id="loading" hidden>Loading...</p>
+<p id="empty" hidden>You have no listings yet.</p>
+
+<table id="table" hidden>
+    <thead>
+    <tr><th>Title</th><th>Status</th><th>Price</th><th>Actions</th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+</table>
+
+<script src="js/api.js"></script>
+<script src="js/my-listings.js"></script>
+</body>
+</html>
