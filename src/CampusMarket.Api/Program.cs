@@ -40,7 +40,7 @@ app.UseCors();
 
 // Feature endpoints (one vertical slice each, endpoints hold no logic).
 app.MapMembersEndpoints();       // group /api/v1/members: CreateMember, GetMemberById, GetMembers, UpdateMember, DeleteMember
-app.MapListingsEndpoints();      // group /api/v1/listings: CreateListing, GetListings, GetListingById, UpdateListing, DeleteListing, PublishListing
+app.MapListingsEndpoints();      // group /api/v1/listings: CreateListing, GetListings, GetListingById, UpdateListing, DeleteListing, PublishListing, ConfirmSale, SuggestPrice
 app.MapReserveListingEndpoint();
 
 await app.RunAsync();
