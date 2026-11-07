@@ -1,0 +1,24 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/listings"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "sellerId": "{{sellerId}}",
+      "title": "Reserved listing",
+      "category": "Other",
+      "condition": "New",
+      "originalPrice": 10,
+      "askingPrice": 5,
+      "ageInMonths": 1
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status is 201", function () { pm.response.to.have.status(201); });
+      pm.collectionVariables.set("reservedListingId", pm.response.json().id);
+    language: text/javascript
+order: 8000

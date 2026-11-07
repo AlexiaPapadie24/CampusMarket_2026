@@ -1,0 +1,16 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/listings?pageSize=1000"
+method: GET
+queryParams:
+  pageSize: "1000"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status is 200", function () { pm.response.to.have.status(200); });
+      const body = pm.response.json();
+      const ids = body.items.map(i => i.id);
+      pm.test("Only Active listings are returned", function () { body.items.forEach(i => pm.expect(i.status).to.eql("Active")); });
+      pm.test("Published listings are included", function () { pm.expect(ids).to.include(pm.collectionVariables.get("textbookId")); pm.expect(ids).to.include(pm.collectionVariables.get("laptopId")); });
+      pm.test("Draft is not included", function () { pm.expect(ids).to.not.include(pm.collectionVariables.get("draftId")); });
+    language: text/javascript
+order: 7000

@@ -1,0 +1,4 @@
+$kind: collection
+description: CreateListing, GetListingById and GetListings slices. Run each folder top to bottom (or the whole collection with the Collection Runner).
+variables:
+  baseUrl: http://localhost:5080

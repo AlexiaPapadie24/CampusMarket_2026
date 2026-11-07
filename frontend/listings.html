@@ -9,6 +9,7 @@
 <body>
 <nav>
     <a class="brand" href="index.html">CampusMarket</a>
+    <a href="members.html">Members</a>
     <a class="active" href="listings.html" aria-current="page">Listings</a>
     <a href="my-listings.html">My listings</a>
     <a href="listing-form.html">New listing</a>
@@ -34,9 +35,9 @@
     <button type="submit">Filter</button>
 </form>
 
-<p id="error" class="error" hidden></p>
-<p id="loading">Loading...</p>
-<p id="empty" hidden>No listings match these filters.</p>
+<p id="error" class="error" role="alert" aria-live="assertive" hidden></p>
+<p id="loading" role="status" aria-live="polite">Loading listings...</p>
+<p id="empty" role="status" aria-live="polite" hidden>No listings match these filters.</p>
 
 <table id="table" hidden>
     <thead>

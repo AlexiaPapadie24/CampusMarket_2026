@@ -1,0 +1,24 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/listings"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "sellerId": "{{sellerId}}",
+      "title": "",
+      "category": "Laptops",
+      "condition": "Good",
+      "originalPrice": 0,
+      "askingPrice": 100,
+      "ageInMonths": 12
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status is 400", function () { pm.response.to.have.status(400); });
+      pm.test("Error code is Validation.Invalid", function () { pm.expect(pm.response.json().code).to.eql("Validation.Invalid"); });
+    language: text/javascript
+order: 3000

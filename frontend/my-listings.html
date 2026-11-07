@@ -9,6 +9,7 @@
 <body>
 <nav>
     <a class="brand" href="index.html">CampusMarket</a>
+    <a href="members.html">Members</a>
     <a href="listings.html">Listings</a>
     <a class="active" href="my-listings.html" aria-current="page">My listings</a>
     <a href="listing-form.html">New listing</a>
@@ -19,10 +20,10 @@
 <h1>My listings</h1>
 <p><a href="listing-form.html">+ New draft listing</a></p>
 
-<p id="error" class="error" hidden></p>
+<p id="error" class="error" role="alert" aria-live="assertive" hidden></p>
 <p id="message" class="message" hidden></p>
-<p id="loading" hidden>Loading...</p>
-<p id="empty" hidden>You have no listings yet.</p>
+<p id="loading" role="status" aria-live="polite" hidden>Loading your listings...</p>
+<p id="empty" role="status" aria-live="polite" hidden>You have no listings yet.</p>
 
 <table id="table" hidden>
     <thead>

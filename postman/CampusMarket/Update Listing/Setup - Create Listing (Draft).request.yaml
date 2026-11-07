@@ -1,0 +1,24 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/listings"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "sellerId": "{{sellerId}}",
+      "title": "Postman draft",
+      "category": "Textbooks",
+      "condition": "Good",
+      "originalPrice": 200,
+      "askingPrice": 100,
+      "ageInMonths": 12
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status is 201", function () { pm.response.to.have.status(201); });
+      pm.collectionVariables.set("listingId", pm.response.json().id);
+    language: text/javascript
+order: 2000

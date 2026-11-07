@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/listings?category=Textbooks&minPrice=10&maxPrice=50&pageSize=1000"
+method: GET
+queryParams:
+  category: Textbooks
+  minPrice: "10"
+  maxPrice: "50"
+  pageSize: "1000"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status is 200", function () { pm.response.to.have.status(200); });
+      const items = pm.response.json().items;
+      pm.test("Every item matches the filters", function () { items.forEach(i => { pm.expect(i.category).to.eql("Textbooks"); pm.expect(i.askingPrice).to.be.within(10, 50); }); });
+      pm.test("Textbook is found, laptop is filtered out", function () { const ids = items.map(i => i.id); pm.expect(ids).to.include(pm.collectionVariables.get("textbookId")); pm.expect(ids).to.not.include(pm.collectionVariables.get("laptopId")); });
+    language: text/javascript
+order: 8000

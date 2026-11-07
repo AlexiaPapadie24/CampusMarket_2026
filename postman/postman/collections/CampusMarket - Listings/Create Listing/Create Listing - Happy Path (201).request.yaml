@@ -1,0 +1,28 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/listings"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "sellerId": "{{sellerId}}",
+      "title": "Laptop Dell Latitude",
+      "category": "Laptops",
+      "condition": "Good",
+      "originalPrice": 3500,
+      "askingPrice": 1800,
+      "ageInMonths": 24
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status is 201", function () { pm.response.to.have.status(201); });
+      pm.test("Location header points to the new listing", function () { pm.expect(pm.response.headers.get("Location")).to.eql("/api/v1/listings/" + pm.response.json().id); });
+      pm.test("New listing is a Draft", function () { pm.expect(pm.response.json().status).to.eql("Draft"); });
+      pm.test("Version starts at 1", function () { pm.expect(pm.response.json().version).to.eql(1); });
+      pm.test("Prices are plain numbers", function () { pm.expect(pm.response.json().askingPrice).to.eql(1800); });
+      pm.collectionVariables.set("listingId", pm.response.json().id);
+    language: text/javascript
+order: 2000
