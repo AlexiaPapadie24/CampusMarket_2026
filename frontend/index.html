@@ -9,6 +9,7 @@
 <body>
 <nav>
     <a class="brand active" href="index.html" aria-current="page">CampusMarket</a>
+    <a href="members.html">Members</a>
     <a href="listings.html">Listings</a>
     <a href="my-listings.html">My listings</a>
     <a href="my-reservations.html">My reservations</a>
@@ -23,9 +24,14 @@
     <p>Browse active listings, manage your own drafts, or get an indicative price before you publish.</p>
 </header>
 
-<p id="error" class="error" hidden></p>
+<p id="error" class="error" role="alert" aria-live="assertive" hidden></p>
 
 <section class="cards" aria-label="Main sections">
+    <a class="card" href="members.html">
+        <h2>Members</h2>
+        <p>Register members, choose the current member, or update a member profile.</p>
+        <span>Manage members &rarr;</span>
+    </a>
     <a class="card" href="listings.html">
         <h2>Browse listings</h2>
         <p>Textbooks, problem sets, laptops and lab equipment from other students.</p>

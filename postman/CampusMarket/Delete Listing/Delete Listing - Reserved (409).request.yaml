@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/listings/{{reservedListingId}}"
+method: DELETE
+headers:
+  Content-Type: application/json
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status is 409", function () { pm.response.to.have.status(409); });
+      pm.test("Error code is Listing.NotEditable", function () { pm.expect(pm.response.json().code).to.eql("Listing.NotEditable"); });
+    language: text/javascript
+order: 12000

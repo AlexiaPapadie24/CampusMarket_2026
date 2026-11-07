@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/members/{{memberId}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status is 200", function () { pm.response.to.have.status(200); });
+      pm.test("Returned member has the requested id", function () { pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get("memberId")); });
+    language: text/javascript
+order: 3000

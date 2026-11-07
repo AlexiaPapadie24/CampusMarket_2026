@@ -1,0 +1,24 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/listings"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "sellerId": "{{sellerId}}",
+      "title": "   Lab coat   ",
+      "category": "LabEquipment",
+      "condition": "Good",
+      "originalPrice": 90,
+      "askingPrice": 40,
+      "ageInMonths": 12
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status is 201", function () { pm.response.to.have.status(201); });
+      pm.test("Spaces around the title are removed", function () { pm.expect(pm.response.json().title).to.eql("Lab coat"); });
+    language: text/javascript
+order: 6000

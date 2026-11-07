@@ -1,5 +1,5 @@
 $kind: http-request
-url: "{{baseUrl}}/api/members"
+url: "{{baseUrl}}/api/v1/members"
 method: POST
 headers:
   Content-Type: application/json
@@ -16,6 +16,6 @@ scripts:
       pm.test("Member creation returns 201", function () { pm.response.to.have.status(201); });
       pm.test("Created member has the expected name", function () { pm.expect(pm.response.json().name).to.eql("SQLite Demo Seller"); });
       pm.collectionVariables.set("memberId", pm.response.json().id);
-      pm.collectionVariables.set("memberEmail", pm.response.json().email.value);
+      pm.collectionVariables.set("memberEmail", pm.response.json().email);
     language: text/javascript
 order: 1000

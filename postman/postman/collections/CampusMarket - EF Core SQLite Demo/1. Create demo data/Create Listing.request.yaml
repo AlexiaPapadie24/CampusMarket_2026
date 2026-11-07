@@ -1,5 +1,5 @@
 $kind: http-request
-url: "{{baseUrl}}/api/listings"
+url: "{{baseUrl}}/api/v1/listings"
 method: POST
 headers:
   Content-Type: application/json

@@ -177,7 +177,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 400\", function () { pm.response.to.have.status(400); });",
-                  "pm.test(\"Error code is Listing.AskingPriceInvalid\", function () { pm.expect(pm.response.json().code).to.eql(\"Listing.AskingPriceInvalid\"); });"
+                  "pm.test(\"Error code is Validation.Invalid\", function () { pm.expect(pm.response.json().code).to.eql(\"Validation.Invalid\"); });"
                 ]
               }
             }

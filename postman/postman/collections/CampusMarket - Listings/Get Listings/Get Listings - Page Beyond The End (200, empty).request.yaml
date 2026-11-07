@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/listings?page=9999"
+method: GET
+queryParams:
+  page: "9999"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status is 200", function () { pm.response.to.have.status(200); });
+      pm.test("Items list is empty", function () { pm.expect(pm.response.json().items).to.eql([]); });
+    language: text/javascript
+order: 10000

@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/listings/{{listingId}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status is 200", function () { pm.response.to.have.status(200); });
+      pm.test("Returns the requested listing", function () { pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get("listingId")); });
+      pm.test("Draft is visible by id", function () { pm.expect(pm.response.json().status).to.eql("Draft"); });
+      pm.test("Not sold yet", function () { pm.expect(pm.response.json().soldPrice).to.eql(null); });
+    language: text/javascript
+order: 3000

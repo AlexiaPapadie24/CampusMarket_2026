@@ -72,11 +72,11 @@ priceForm.addEventListener("submit", async (event) => {
         const data = await apiPost("/listings/price-suggestion", body);
         renderSuggestion(data);
     } catch (error) {
-        showError(error.message);
+        showError(getErrorMessage(error));
     } finally {
         suggestButton.disabled = false;
         suggestButton.textContent = "Get suggestion";
     }
 });
 
-loadMemberPicker().catch((error) => showError(error.message));
+loadMemberPicker().catch((error) => showError(getErrorMessage(error)));

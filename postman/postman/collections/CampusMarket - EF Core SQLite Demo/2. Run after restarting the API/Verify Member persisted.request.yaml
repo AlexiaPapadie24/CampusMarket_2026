@@ -1,11 +1,11 @@
 $kind: http-request
-url: "{{baseUrl}}/api/members/{{memberId}}"
+url: "{{baseUrl}}/api/v1/members/{{memberId}}"
 method: GET
 scripts:
   - type: afterResponse
     code: |-
       pm.test("Member lookup returns 200 after restart", function () { pm.response.to.have.status(200); });
       pm.test("Persisted member id matches", function () { pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get("memberId")); });
-      pm.test("Persisted member email matches", function () { pm.expect(pm.response.json().email.value).to.eql(pm.collectionVariables.get("memberEmail")); });
+      pm.test("Persisted member email matches", function () { pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get("memberEmail")); });
     language: text/javascript
 order: 1000
