@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My reservations · CampusMarket</title>
+  <link rel="stylesheet" href="css/reservations.css">
+</head>
+<body>
+  <header class="res-header">
+    <a class="res-brand" href="index.html">CampusMarket</a>
+    <nav aria-label="Main">
+      <a href="listings.html">Listings</a>
+      <a href="my-listings.html">My listings</a>
+      <a href="price-suggestion.html">Price suggestion</a>
+      <a href="members.html">Members</a>
+      <a href="my-reservations.html" aria-current="page">My reservations</a>
+    </nav>
+    <label class="res-member">Acting as
+      <select id="member-select"><option value="">Loading…</option></select>
+    </label>
+  </header>
+
+  <main>
+    <h1>My reservations</h1>
+    <p id="summary" class="res-hint"></p>
+    <div id="message" role="status" aria-live="polite"></div>
+    <ul id="reservation-list" class="res-list"></ul>
+  </main>
+
+  <script src="js/domain-rules.js"></script>
+  <script src="js/reservations-api.js"></script>
+  <script src="js/my-reservations.js"></script>
+</body>
+</html>

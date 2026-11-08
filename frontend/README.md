@@ -60,3 +60,9 @@ Until the ML.NET model is wired, the backend returns `mode: "baseline"`: it uses
 sold prices in the category, then active asking prices, and finally a deterministic
 condition/age estimate. The UI always shows the disclaimer that the suggestion is **only a
 guideline** and that the seller sets the final asking price.
+
+## Reservations (T7) and UI domain rules (T8)
+- `my-reservations.html`: the current member's reservations, 48h countdown, cancel.
+- `js/reserve-widget.js`: "Reserve" panel for `listing.html?id=...`.
+- `js/domain-rules.js`: the domain rules used by the UI (R5 max 3 active, R6 48h, R2-R4, seller actions, listing form limits).
+- Run the UI rule tests: `node --test frontend/tests/*.test.js`
