@@ -1,0 +1,64 @@
+import { useEffect, useState } from "react";
+import { Link, useOutletContext, useParams } from "react-router-dom";
+import { getListing } from "../api.js";
+import { categoryOf, discount, formatPrice } from "../constants.js";
+
+// T4 — Details of one listing, drawn as a big flyer. The id comes from the address: /board/:id
+export default function FlyerDetailsPage() {
+    const { id } = useParams();
+    const { members } = useOutletContext();
+    const [listing, setListing] = useState(null);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        setError("");
+        getListing(id)
+            .then(setListing)
+            .catch((e) => setError(e.message)); // e.g. 404 when the listing does not exist
+    }, [id]);
+
+    if (error) {
+        return (
+            <section>
+                <Link to="/board" className="back">‹ Back to the board</Link>
+                <p className="notice-error" role="alert">{error}</p>
+            </section>
+        );
+    }
+
+    if (!listing) return <p className="loading">Loading the flyer…</p>;
+
+    const category = categoryOf(listing.category);
+    const off = discount(listing.askingPrice, listing.originalPrice);
+    const seller = (members.find((m) => m.id === listing.sellerId) || {}).name || "the seller";
+    const tabText = formatPrice(listing.askingPrice) + " · " + seller;
+
+    return (
+        <section>
+            <Link to="/board" className="back">‹ Back to the board</Link>
+
+            <article className="details">
+                <div className="sheet-flyer" style={{ "--c": category.ink }}>
+                    <span className="cat" style={{ alignSelf: "flex-start" }}>{category.label}</span>
+                    <h2>{listing.title}</h2>
+                    <span className="big-price">{formatPrice(listing.askingPrice)}</span>
+                    <div className="tear" aria-hidden="true">
+                        {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <span key={n}>{tabText}</span>)}
+                    </div>
+                </div>
+
+                <div className="sheet-facts">
+                    <span className={"status s-" + listing.status.toLowerCase()}>{listing.status}</span>
+                    {listing.soldPrice !== null && <span className="sold-banner">Sold for {formatPrice(listing.soldPrice)}</span>}
+                    {off > 0 && <p className="saving">{off}% under the shop price</p>}
+                    <dl>
+                        <dt>Condition</dt><dd>{listing.condition}</dd>
+                        <dt>Price when new</dt><dd>{formatPrice(listing.originalPrice)}</dd>
+                        <dt>Age</dt><dd>{listing.ageInMonths} months</dd>
+                        <dt>Seller</dt><dd>{seller}</dd>
+                    </dl>
+                </div>
+            </article>
+        </section>
+    );
+}

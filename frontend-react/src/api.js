@@ -1,0 +1,79 @@
+// One place for every HTTP call to the API.
+// The API returns errors as { code, message }; we turn them into an Error with a readable message.
+
+const API_URL = "http://localhost:5080/api/v1";
+
+const HTTP_ERROR_MESSAGES = {
+    400: "Some of the information is invalid.",
+    403: "You do not have permission to perform this action.",
+    404: "The requested item could not be found.",
+    409: "This action conflicts with the current data."
+};
+
+async function request(method, path, body) {
+    const options = { method, headers: {} };
+    if (body !== undefined) {
+        options.headers["Content-Type"] = "application/json";
+        options.body = JSON.stringify(body);
+    }
+
+    let response;
+    try {
+        response = await fetch(API_URL + path, options);
+    } catch {
+        throw new Error("The API could not be reached. Check that it is running at http://localhost:5080.");
+    }
+
+    if (response.status === 204) return null;
+
+    const data = await response.json().catch(() => null);
+
+    if (!response.ok) {
+        const prefix = HTTP_ERROR_MESSAGES[response.status] || "The request failed.";
+        throw new Error(data && data.message ? prefix + " " + data.message : prefix);
+    }
+
+    return data;
+}
+
+// ---------- Members ----------
+
+export const getMembers = () => request("GET", "/members");
+
+// ---------- Listings (T4 + T5) ----------
+
+export function getListings({ category, minPrice, maxPrice, page, pageSize, sellerId }) {
+    const params = new URLSearchParams();
+    if (category) params.set("category", category);
+    if (minPrice) params.set("minPrice", minPrice);
+    if (maxPrice) params.set("maxPrice", maxPrice);
+    if (sellerId) params.set("sellerId", sellerId);
+    params.set("page", page || 1);
+    params.set("pageSize", pageSize || 8);
+    return request("GET", "/listings?" + params.toString());
+}
+
+export const getListing = (id) => request("GET", "/listings/" + id);
+export const createListing = (listing) => request("POST", "/listings", listing);
+export const updateListing = (id, listing) => request("PUT", "/listings/" + id, listing);
+export const deleteListing = (id) => request("DELETE", "/listings/" + id);
+export const publishListing = (id, sellerId) => request("POST", "/listings/" + id + "/publish", { sellerId });
+export const confirmSale = (id, sellerId, soldPrice) =>
+    request("POST", "/listings/" + id + "/confirm-sale", { sellerId, soldPrice });
+
+// ---------- Current member (no authentication: the chosen member id is kept in the browser) ----------
+
+const CURRENT_MEMBER_KEY = "currentMemberId";
+
+// Member ids are GUIDs. Only a valid GUID is read from or written to the browser storage.
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function loadCurrentMemberId() {
+    const id = localStorage.getItem(CURRENT_MEMBER_KEY);
+    return id && GUID.test(id) ? id : "";
+}
+
+export function saveCurrentMemberId(id) {
+    if (id && GUID.test(id)) localStorage.setItem(CURRENT_MEMBER_KEY, id);
+    else localStorage.removeItem(CURRENT_MEMBER_KEY);
+}
