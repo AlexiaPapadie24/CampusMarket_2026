@@ -99,7 +99,7 @@ public sealed class SuggestPriceHandler : IQueryHandler<SuggestPriceQuery, Sugge
         return originalPrice * conditionFactor * depreciation;
     }
 
-    private static decimal StandardDeviation(IReadOnlyList<decimal> values, decimal mean)
+    private static decimal StandardDeviation(List<decimal> values, decimal mean)
     {
         var variance = values.Sum(value => (value - mean) * (value - mean)) / values.Count;
         return (decimal)Math.Sqrt((double)variance);
