@@ -65,9 +65,15 @@ export const confirmSale = (id, sellerId, soldPrice) =>
 
 const CURRENT_MEMBER_KEY = "currentMemberId";
 
-export const loadCurrentMemberId = () => localStorage.getItem(CURRENT_MEMBER_KEY) || "";
+// Member ids are GUIDs. Only a valid GUID is read from or written to the browser storage.
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function loadCurrentMemberId() {
+    const id = localStorage.getItem(CURRENT_MEMBER_KEY);
+    return id && GUID.test(id) ? id : "";
+}
 
 export function saveCurrentMemberId(id) {
-    if (id) localStorage.setItem(CURRENT_MEMBER_KEY, id);
+    if (id && GUID.test(id)) localStorage.setItem(CURRENT_MEMBER_KEY, id);
     else localStorage.removeItem(CURRENT_MEMBER_KEY);
 }

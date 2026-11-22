@@ -37,7 +37,7 @@ export default function StallPage() {
 
     useEffect(() => {
         setListings([]);
-        load();
+        void load(); // load() shows its own errors
     }, [memberId]);
 
     // Runs one action, shows the API error (400/403/404/409) or a success message, then reloads.
@@ -55,7 +55,7 @@ export default function StallPage() {
     function submitSale(e, listing) {
         e.preventDefault();
         const price = Number(soldPrices[listing.id] ?? listing.askingPrice);
-        run(listing.id, () => confirmSale(listing.id, memberId, price), "Sale confirmed.");
+        void run(listing.id, () => confirmSale(listing.id, memberId, price), "Sale confirmed.");
     }
 
     if (!memberId) {
