@@ -13,16 +13,25 @@ namespace CampusMarket.Api.Features.Members;
 /// </summary>
 public static class MembersEndpoints
 {
-    public static IEndpointRouteBuilder MapMembersEndpoints(this IEndpointRouteBuilder app)
+    public static IEndpointRouteBuilder MapMembersEndpoints(this IEndpointRouteBuilder app, bool allowDevelopmentMemberCreation)
     {
         var group = app.MapGroup(ApiRoutes.For("/members"))
                        .WithTags("Members");
 
-        group.MapCreateMemberEndpoint();    // POST   /api/v1/members
-        group.MapGetMembersEndpoint();      // GET    /api/v1/members
-        group.MapGetMemberByIdEndpoint();   // GET    /api/v1/members/{id}
-        group.MapUpdateMemberEndpoint();    // PUT    /api/v1/members/{id}
-        group.MapDeleteMemberEndpoint();    // DELETE /api/v1/members/{id}
+        var managementGroup = app.MapGroup(ApiRoutes.For("/members"))
+            .WithTags("Members")
+            .RequireAuthorization("MemberManagement");
+
+        group.MapGetMembersEndpoint();     // GET /api/v1/members (public names only)
+        group.MapGetMemberByIdEndpoint();  // GET /api/v1/members/{id} (public profile)
+
+        if (allowDevelopmentMemberCreation)
+            group.MapCreateMemberEndpoint();
+        else
+            managementGroup.MapCreateMemberEndpoint();
+
+        managementGroup.MapUpdateMemberEndpoint();
+        managementGroup.MapDeleteMemberEndpoint();
 
         return app;
     }

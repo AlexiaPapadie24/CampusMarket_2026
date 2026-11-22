@@ -1,14 +1,30 @@
-# CampusMarket – React frontend: Listings (T4) and Seller (T5) screens
+# CampusMarket – React frontend
 
-React 18 + Vite, plain CSS, React Router (hash routes like `/#/board`). Design: the campus noticeboard,
-with listings as pinned flyers and tear-off tabs.
+React 18 + Vite, plain CSS, React Router (hash routes like `/#/board`). The app includes the campus
+noticeboard and seller screens, plus member registration and sign-in.
 
 ## Run it
-1. Start the API: `dotnet run --project src/CampusMarket.Api` (http://localhost:5080)
+1. Start the API: `dotnet run --project src/CampusMarket.Api` (http://localhost:5080; SQLite is the default provider)
 2. In this folder, once: `npm install`
 3. `npm run dev`, then open http://localhost:5173
 
 Port 5173 is in the API's `Cors:AllowedOrigins` (`appsettings.json`).
+
+The repository includes a sanitized SQLite template with sample member profiles and listings, but no sign-in accounts. On a fresh checkout, copy it once to the ignored local database before starting the API:
+
+```powershell
+Copy-Item src\CampusMarket.Api\campusmarket-demo.db src\CampusMarket.Api\campusmarket.db
+```
+
+Register with your own email to test authentication. The local database is ignored by Git, so each teammate's account data stays local.
+
+## Member accounts
+
+- Register at `/#/register`, sign in at `/#/login`, and use `/#/confirm-email` or `/#/recover-password` for account recovery.
+- Opening `/#/flyer` or editing `/#/flyer/:id` while signed out redirects to sign-in, then returns to the requested flyer page.
+- Passwords must be at least 8 characters. Sessions use an HttpOnly cookie; state-changing auth requests include an anti-forgery token.
+- Email confirmation and password-reset links are sent by the API through Brevo's transactional email API. Configure the Brevo API key in .NET User Secrets or environment variables; tokens are never returned by the API or displayed on the page.
+- The existing Listings and Seller API contract is unchanged; those routes do not yet enforce member-session authorization.
 
 ## Screens
 | Route | Task | API calls |
@@ -17,11 +33,14 @@ Port 5173 is in the API's `Cors:AllowedOrigins` (`appsettings.json`).
 | `/board/:id` | T4 – details of one listing | `GET /api/v1/listings/{id}` |
 | `/stall` | T5 – my listings in 4 columns (Draft, Active, Reserved, Sold): edit, publish, delete, confirm sale | `GET /listings?sellerId=`, `POST …/publish`, `DELETE`, `POST …/confirm-sale` |
 | `/flyer`, `/flyer/:id` | T5 – create a draft / edit, with a live preview | `POST /api/v1/listings`, `PUT /api/v1/listings/{id}` |
+| `/register`, `/login` | Member account creation and sign-in | `/api/v1/auth/register`, `/api/v1/auth/login` |
+| `/confirm-email`, `/recover-password` | Email confirmation and password recovery | `/api/v1/auth/confirm-email`, `/api/v1/auth/forgot-password`, `/api/v1/auth/reset-password` |
 
 ## Files
-- `src/api.js` – every HTTP call, readable messages from `{ code, message }`, current member saved in the browser
+- `src/api.js` – API calls, cookie/anti-forgery handling for auth requests, readable messages from `{ code, message }`
 - `src/constants.js` – categories, conditions, price format, discount, the look of each flyer
-- `src/components/Layout.jsx` – masthead, "You are" picker, tabs; passes `memberId` and `members` with `<Outlet context>`
+- `src/auth/AuthContext.jsx` – current account session
+- `src/components/Layout.jsx` – masthead, account controls, and navigation
 - `src/components/Flyer.jsx` – one listing drawn as a flyer (used on the board and in the live preview)
 - `src/components/Toast.jsx` – short success / error message
 - `src/pages/*.jsx` – one component per screen (`useState` for data, `useEffect` to load it)

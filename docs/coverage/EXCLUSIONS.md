@@ -43,13 +43,13 @@ excluding them would hide real coverage instead of protecting the metric.
 
 | Scope | Lines | Branches | Methods | Tests |
 |---|---:|---:|---:|---:|
-| **Unit** | **99.4%** (1001/1007) | **97.36%** (332/341) | **99.2%** | 296 |
-| Integration | 70.99% (1175/1655) | 41.29% (197/477) | 76.0% | 18 |
-| Combined | **90.9%** (1506/1655) | **81.5%** (389/477) | **93%** (213/229) | 314 |
+| **Unit** | **83.6%** (1097/1312) | **78.6%** (350/445) | **88.6%** (141/159) | 305 |
+| Integration | 72.2% (1589/2200) | 48.1% (294/611) | 73.5% (200/272) | 35 |
+| Combined | **90.4%** (1990/2200) | **78.8%** (482/611) | **91.9%** (250/272) | 340 |
 
-The integration and combined scopes are lower because the integration suite has 18 end-to-end tests;
-they cover the main EF Core/HTTP paths (including R8 concurrency) and the new price-suggestion
-contract, not every branch. The unit scope is the number the unit-testing deliverable reports.
+The integration scope is lower because its 35 end-to-end tests focus on the main EF Core/HTTP paths,
+including R8 concurrency, rather than every branch. The combined report aggregates both suites. The
+unit scope is the primary figure for the unit-testing deliverable.
 
 ## Reproducing
 

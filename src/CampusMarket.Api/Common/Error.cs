@@ -7,9 +7,11 @@ namespace CampusMarket.Api.Common;
 public enum ErrorType
 {
     Validation,
+    Unauthorized,
     Forbidden,
     NotFound,
-    Conflict
+    Conflict,
+    Unavailable
 }
 
 /// <summary>
@@ -24,9 +26,15 @@ public sealed record Error(ErrorType Type, string Code, string Message)
     public static Error Forbidden(string code, string message)
         => new(ErrorType.Forbidden, code, message);
 
+    public static Error Unauthorized(string code, string message)
+        => new(ErrorType.Unauthorized, code, message);
+
     public static Error NotFound(string code, string message)
         => new(ErrorType.NotFound, code, message);
 
     public static Error Conflict(string code, string message)
         => new(ErrorType.Conflict, code, message);
+
+    public static Error Unavailable(string code, string message)
+        => new(ErrorType.Unavailable, code, message);
 }

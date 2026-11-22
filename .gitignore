@@ -40,3 +40,5 @@ appsettings.Development.json
 src/CampusMarket.Api/campusmarket.db
 src/CampusMarket.Api/campusmarket.db-shm
 src/CampusMarket.Api/campusmarket.db-wal
+src/CampusMarket.Api/campusmarket-demo.db-shm
+src/CampusMarket.Api/campusmarket-demo.db-wal

@@ -30,8 +30,8 @@ public sealed class GetMembersHandlerTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().HaveCount(2);
-        result.Value.Should().Contain(m => m.Id == ana.Id && m.Name == ana.Name && m.Email == ana.Email.Value);
-        result.Value.Should().Contain(m => m.Id == bob.Id && m.Name == bob.Name && m.Email == bob.Email.Value);
+        result.Value.Should().Contain(m => m.Id == ana.Id && m.Name == ana.Name);
+        result.Value.Should().Contain(m => m.Id == bob.Id && m.Name == bob.Name);
     }
 
     [Fact]
