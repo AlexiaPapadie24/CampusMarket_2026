@@ -21,14 +21,17 @@ public class SuggestPriceHandlerTests
         decimal originalPrice = 3500m)
         => new(category, condition, ageInMonths, originalPrice);
 
-    private static Listing ListingWithPrice(decimal price, Category category = Category.Laptops)
+    private static Listing ListingWithPrice(
+        decimal price,
+        Category category = Category.Laptops,
+        decimal? originalPrice = null)
         => Listing.CreateDraft(
             Guid.NewGuid(),
             "Comparable listing",
             category,
             Condition.Good,
             Money.Create(price).Value,
-            Money.Create(price * 2).Value,
+            Money.Create(originalPrice ?? price * 2).Value,
             12).Value;
 
     private static Listing SoldListing(decimal soldPrice, Category category = Category.Laptops)
@@ -102,6 +105,38 @@ public class SuggestPriceHandlerTests
         (result.Value.SuggestedPrice).Should().Be(200m);
         (result.Value.Rmse).Should().Be(100m);
         (result.Value.SampleSize).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Given_SoldAndActiveListings_When_SuggestingPrice_Then_PrefersSoldPrices()
+    {
+        await _listings.AddAsync(SoldListing(100m));
+        var active = ListingWithPrice(900m);
+        active.Publish();
+        await _listings.AddAsync(active);
+
+        var result = await Handler().HandleAsync(Query());
+
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.SuggestedPrice).Should().Be(100m);
+        (result.Value.Rmse).Should().Be(15m);
+        (result.Value.SampleSize).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Given_ComparablePriceAtMoneyLimit_When_SuggestingPrice_Then_CapsMaximumAtOneMillion()
+    {
+        var active = ListingWithPrice(1_000_000m, originalPrice: 1_000_000m);
+        active.Publish();
+        await _listings.AddAsync(active);
+
+        var result = await Handler().HandleAsync(Query());
+
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.SuggestedPrice).Should().Be(1_000_000m);
+        (result.Value.Rmse).Should().Be(150_000m);
+        (result.Value.Min).Should().Be(850_000m);
+        (result.Value.Max).Should().Be(1_000_000m);
     }
 
     [Fact]
