@@ -1,0 +1,133 @@
+import { useEffect, useState } from "react";
+import { useNavigate, useOutletContext, useParams } from "react-router-dom";
+import { createListing, getListing, updateListing } from "../api.js";
+import { CATEGORIES, CONDITIONS } from "../constants.js";
+import Flyer from "../components/Flyer.jsx";
+
+const EMPTY_FORM = { title: "", category: "Textbooks", condition: "Good", originalPrice: "", askingPrice: "", ageInMonths: "" };
+
+// T5 — One form for both cases, with a live preview of the flyer next to it:
+//   /flyer      -> POST /listings      (creates a draft)
+//   /flyer/:id  -> PUT  /listings/{id} (edits an existing listing)
+export default function MakeFlyerPage() {
+    const { id } = useParams();
+    const isEdit = Boolean(id);
+    const { memberId, members } = useOutletContext();
+    const navigate = useNavigate();
+
+    const [form, setForm] = useState(EMPTY_FORM);
+    const [error, setError] = useState("");
+    const [saving, setSaving] = useState(false);
+
+    // In edit mode fill the form with the current values; otherwise start empty.
+    useEffect(() => {
+        setError("");
+        if (!isEdit) {
+            setForm(EMPTY_FORM);
+            return;
+        }
+        getListing(id)
+            .then((l) => setForm({
+                title: l.title,
+                category: l.category,
+                condition: l.condition,
+                originalPrice: l.originalPrice,
+                askingPrice: l.askingPrice,
+                ageInMonths: l.ageInMonths
+            }))
+            .catch((e) => setError(e.message));
+    }, [id]);
+
+    function change(field, value) {
+        setForm({ ...form, [field]: value });
+    }
+
+    async function save(e) {
+        e.preventDefault();
+        setError("");
+
+        const body = {
+            title: form.title,
+            category: form.category,
+            condition: form.condition,
+            originalPrice: Number(form.originalPrice),
+            askingPrice: Number(form.askingPrice),
+            ageInMonths: Number(form.ageInMonths)
+        };
+
+        if (!isEdit && !memberId) {
+            setError("Pick your name in the \"You are\" note at the top first.");
+            return;
+        }
+
+        setSaving(true);
+        try {
+            if (isEdit) await updateListing(id, body);
+            else await createListing({ ...body, sellerId: memberId });
+            navigate("/stall");
+        } catch (err) {
+            setError(err.message); // e.g. 400 "Asking price must be greater than zero."
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    const myName = (members.find((m) => m.id === memberId) || {}).name;
+
+    return (
+        <div className="maker">
+            <form className="maker-form" onSubmit={save} noValidate>
+                <h2>{isEdit ? "Edit your flyer" : "Make a flyer"}</h2>
+                <p>{isEdit ? "Changes show up on the board straight away." : "It starts as a draft that only you can see."}</p>
+                {error && <p className="form-error" role="alert">{error}</p>}
+
+                <label className="field wide" htmlFor="f-title">What are you selling?
+                    <input id="f-title" maxLength={120} placeholder="Linear Algebra, 5th edition"
+                           value={form.title} onChange={(e) => change("title", e.target.value)} />
+                </label>
+
+                <label className="field" htmlFor="f-category">Category
+                    <select id="f-category" value={form.category} onChange={(e) => change("category", e.target.value)}>
+                        {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                    </select>
+                </label>
+
+                <div className="field">
+                    <span id="condition-label">Condition</span>
+                    <div className="conds" role="group" aria-labelledby="condition-label">
+                        {CONDITIONS.map((c) => (
+                            <button key={c} type="button" aria-pressed={form.condition === c} onClick={() => change("condition", c)}>{c}</button>
+                        ))}
+                    </div>
+                </div>
+
+                <label className="field" htmlFor="f-original">Price when new (lei)
+                    <input id="f-original" type="number" min="0" step="0.01" placeholder="210"
+                           value={form.originalPrice} onChange={(e) => change("originalPrice", e.target.value)} />
+                </label>
+
+                <label className="field" htmlFor="f-asking">Your price (lei)
+                    <input id="f-asking" type="number" min="0" step="0.01" placeholder="85"
+                           value={form.askingPrice} onChange={(e) => change("askingPrice", e.target.value)} />
+                </label>
+
+                <label className="field" htmlFor="f-age">Age (months)
+                    <input id="f-age" type="number" min="0" step="1" placeholder="18"
+                           value={form.ageInMonths} onChange={(e) => change("ageInMonths", e.target.value)} />
+                </label>
+
+                <div className="maker-actions">
+                    <button className="btn btn-ink" type="submit" disabled={saving}>
+                        {saving ? "Saving…" : isEdit ? "Save changes" : "Save draft"}
+                    </button>
+                    <button className="btn" type="button" onClick={() => navigate("/stall")}>Cancel</button>
+                </div>
+            </form>
+
+            <div className="maker-preview">
+                <p className="preview-label">Your flyer, as students will see it</p>
+                <Flyer listing={{ ...form, id: id || "preview" }} sellerName={myName} />
+            </div>
+        </div>
+    );
+}
