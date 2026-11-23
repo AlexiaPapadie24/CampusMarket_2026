@@ -1,7 +1,7 @@
 # CampusMarket – React frontend
 
 React 18 + Vite, plain CSS, React Router (hash routes like `/#/board`). The app includes the campus
-noticeboard and seller screens, plus member registration and sign-in.
+noticeboard, seller screens and the advisory price guide, plus member registration and sign-in.
 
 ## Run it
 1. Start the API: `dotnet run --project src/CampusMarket.Api` (http://localhost:5080; SQLite is the default provider)
@@ -33,6 +33,7 @@ Register with your own email to test authentication. The local database is ignor
 | `/board/:id` | T4 – details of one listing | `GET /api/v1/listings/{id}` |
 | `/stall` | T5 – my listings in 4 columns (Draft, Active, Reserved, Sold): edit, publish, delete, confirm sale | `GET /listings?sellerId=`, `POST …/publish`, `DELETE`, `POST …/confirm-sale` |
 | `/flyer`, `/flyer/:id` | T5 – create a draft / edit, with a live preview | `POST /api/v1/listings`, `PUT /api/v1/listings/{id}` |
+| `/price-suggestion` | T6 – advisory price, range, ±RMSE and condition-sensitive baseline | `POST /api/v1/listings/price-suggestion` |
 | `/register`, `/login` | Member account creation and sign-in | `/api/v1/auth/register`, `/api/v1/auth/login` |
 | `/confirm-email`, `/recover-password` | Email confirmation and password recovery | `/api/v1/auth/confirm-email`, `/api/v1/auth/forgot-password`, `/api/v1/auth/reset-password` |
 

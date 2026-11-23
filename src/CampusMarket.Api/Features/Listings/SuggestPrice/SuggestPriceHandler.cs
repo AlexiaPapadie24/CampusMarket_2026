@@ -8,8 +8,9 @@ namespace CampusMarket.Api.Features.Listings.SuggestPrice;
 /// <summary>
 /// Baseline implementation of the price suggester. It uses sold prices for the category when
 /// available, then active asking prices, and finally a deterministic fallback based on the
-/// original price, condition and age. The ML.NET model can replace this handler later without
-/// changing the HTTP contract.
+/// original price, condition and age. Comparable prices are adjusted to the requested condition,
+/// so changing the condition always changes the suggestion. The ML.NET model can replace this
+/// handler later without changing the HTTP contract.
 /// </summary>
 public sealed class SuggestPriceHandler : IQueryHandler<SuggestPriceQuery, SuggestPriceResponse>
 {
@@ -44,13 +45,20 @@ public sealed class SuggestPriceHandler : IQueryHandler<SuggestPriceQuery, Sugge
                 .ToList();
 
         var sampleSize = comparablePrices.Count;
+        var conditionAdjustment = ConditionAdjustment(query.Condition);
+        var adjustedComparablePrices = comparablePrices
+            .Select(price => Math.Min(MaxPrice, price * conditionAdjustment))
+            .ToList();
+
+        var marketAverage = sampleSize > 0 ? adjustedComparablePrices.Average() : 0m;
         var suggestedPrice = sampleSize > 0
-            ? comparablePrices.Average()
+            ? marketAverage
             : EstimateFromOriginalPrice(query.OriginalPrice, query.Condition, query.AgeInMonths);
 
+        var errorBaseline = sampleSize > 0 ? marketAverage : suggestedPrice;
         var rmse = sampleSize > 1
-            ? StandardDeviation(comparablePrices, suggestedPrice)
-            : suggestedPrice * DefaultErrorRatio;
+            ? StandardDeviation(adjustedComparablePrices, marketAverage)
+            : errorBaseline * DefaultErrorRatio;
 
         suggestedPrice = Round(suggestedPrice);
         rmse = Round(Math.Max(rmse, 1m));
@@ -85,14 +93,25 @@ public sealed class SuggestPriceHandler : IQueryHandler<SuggestPriceQuery, Sugge
         return errors;
     }
 
+    /// <summary>
+    /// Comparable prices are adjusted to the requested condition, using <see cref="Condition.Good"/>
+    /// as the reference point. This keeps the condition relevant even when the category already has
+    /// sold or active comparables.
+    /// </summary>
+    private static decimal ConditionAdjustment(Condition condition) => condition switch
+    {
+        Condition.New => 1.15m,
+        Condition.Worn => 0.70m,
+        _ => 1.00m
+    };
+
     private static decimal EstimateFromOriginalPrice(decimal originalPrice, Condition condition, int ageInMonths)
     {
         var conditionFactor = condition switch
         {
             Condition.New => 0.75m,
-            Condition.Good => 0.55m,
             Condition.Worn => 0.35m,
-            _ => 0.50m
+            _ => 0.55m
         };
 
         var depreciation = Math.Max(0.10m, 1m - (0.01m * ageInMonths));

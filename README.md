@@ -654,7 +654,7 @@ POST /api/v1/listings/price-suggestion
 
 ## 9. AI Module — SuggestPrice
 
-> **Status:** the `SuggestPrice` endpoint and the frontend widget are implemented with a deterministic **baseline** (`mode: "baseline"`). The ML.NET model and the Train/Evaluate tools are still planned; the contract below is already stable.
+> **Status:** the `SuggestPrice` endpoint and both frontend widgets (React and the legacy plain HTML page) are implemented with a deterministic **baseline** (`mode: "baseline"`). The ML.NET model and the Train/Evaluate tools are still planned; the contract below is already stable.
 
 ### 9.1 Model
 
@@ -692,7 +692,7 @@ flowchart LR
 The **Evaluate** tool uses an 80/20 train/test split. It reports MAE, R² and RMSE for:
 
 - the model;
-- the baseline, which is the average sold price per category.
+- the baseline, which is the average sold price per category, adjusted for the requested condition.
 
 | Metric | Model | Baseline |
 |--------|-------|----------|
@@ -709,6 +709,9 @@ If the model does not outperform the baseline, this is reported as a result rath
   ```
   OriginalPrice × conditionFactor × (1 − 0.01 × AgeInMonths)
   ```
+- **Condition-sensitive baseline.** Comparable sold or asking prices are adjusted by a condition multiplier
+  (`New` 1.15, `Good` 1.00, `Worn` 0.70) before averaging. Changing the condition therefore changes the
+  suggestion even when the category already has comparables; without comparables, the fallback formula above applies.
 - **Evaluation is not a unit test.** Model quality depends on data, so it is measured by the Evaluate tool, not asserted in xUnit.
 - **Graceful degradation.** If the model file is missing, the endpoint returns the baseline with `mode: "baseline"`.
 
@@ -830,5 +833,5 @@ gantt
 2. **Import the Postman collections.** In Postman, choose **Import** and select all the collection files from the `postman/` folder (`CampusMarket.postman_collection.json`, `CampusMarket.Listings.postman_collection.json` and `CampusMarket.EFCore-SQLite-Demo.postman_collection.json`). Each collection already sets `baseUrl` to `http://localhost:5080`.
 3. **Run the requests.** With the API running, open a collection folder and send its requests from top to bottom, because the `Setup` requests create the data the later ones use. To run everything at once, right-click a collection, choose **Run collection** and press **Run**; every request has tests that report pass or fail.
 4. **Run the frontend.** The frontend is plain HTML/CSS/JavaScript with no build step. From the repository root, run `python3 -m http.server 5500 --directory frontend` and open `http://localhost:5500/`. The API must be running on `http://localhost:5080`; `http://localhost:5500` is already in `Cors:AllowedOrigins`. The price suggestion page is `http://localhost:5500/price-suggestion.html`.
-5. **Run the React app.** In `frontend-react`, run `npm install` once and then `npm run dev`; open `http://localhost:5173`. The React app includes member registration and sign-in screens.
+5. **Run the React app.** In `frontend-react`, run `npm install` once and then `npm run dev`; open `http://localhost:5173`. The React app includes member registration and sign-in screens, the seller screens and the price guide at `/#/price-suggestion`.
 6. **Configure email locally.** Create a Brevo API key and verify the sender address in Brevo. Set `AuthEmail:ApiKey` and `AuthEmail:SenderEmail` in .NET User Secrets; never put the API key in source control or the React app. Registration and password reset return `503` until the API key and verified sender are configured. For reliable delivery, use a sender on a domain you own and authenticate that domain with Brevo.

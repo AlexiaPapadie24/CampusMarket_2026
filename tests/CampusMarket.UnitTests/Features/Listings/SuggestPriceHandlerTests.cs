@@ -89,6 +89,52 @@ public class SuggestPriceHandlerTests
         (result.Value.SampleSize).Should().Be(2);
     }
 
+    [Theory]
+    [InlineData(Condition.New, 172.50, 57.50, 115.00, 230.00)]
+    [InlineData(Condition.Good, 150.00, 50.00, 100.00, 200.00)]
+    [InlineData(Condition.Worn, 105.00, 35.00, 70.00, 140.00)]
+    public async Task Given_SoldListingsExist_When_ConditionChanges_Then_AdjustsTheMarketAverage(
+        Condition condition,
+        decimal expectedPrice,
+        decimal expectedRmse,
+        decimal expectedMin,
+        decimal expectedMax)
+    {
+        await _listings.AddAsync(SoldListing(100m));
+        await _listings.AddAsync(SoldListing(200m));
+
+        var result = await Handler().HandleAsync(Query(condition: condition));
+
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.SuggestedPrice).Should().Be(expectedPrice);
+        (result.Value.Rmse).Should().Be(expectedRmse);
+        (result.Value.Min).Should().Be(expectedMin);
+        (result.Value.Max).Should().Be(expectedMax);
+        (result.Value.SampleSize).Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData(Condition.New, 230.00)]
+    [InlineData(Condition.Good, 200.00)]
+    [InlineData(Condition.Worn, 140.00)]
+    public async Task Given_OnlyActiveListingsExist_When_ConditionChanges_Then_AdjustsTheAskingAverage(
+        Condition condition,
+        decimal expectedPrice)
+    {
+        var first = ListingWithPrice(100m);
+        var second = ListingWithPrice(300m);
+        first.Publish();
+        second.Publish();
+        await _listings.AddAsync(first);
+        await _listings.AddAsync(second);
+
+        var result = await Handler().HandleAsync(Query(condition: condition));
+
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.SuggestedPrice).Should().Be(expectedPrice);
+        (result.Value.SampleSize).Should().Be(2);
+    }
+
     [Fact]
     public async Task Given_SuggestPrice_When_OnlyActiveListingsExist_Then_UsesTheirAskingPrices()
     {
@@ -131,6 +177,22 @@ public class SuggestPriceHandlerTests
         await _listings.AddAsync(active);
 
         var result = await Handler().HandleAsync(Query());
+
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.SuggestedPrice).Should().Be(1_000_000m);
+        (result.Value.Rmse).Should().Be(150_000m);
+        (result.Value.Min).Should().Be(850_000m);
+        (result.Value.Max).Should().Be(1_000_000m);
+    }
+
+    [Fact]
+    public async Task Given_NewComparablePriceAtMoneyLimit_When_SuggestingPrice_Then_CapsSuggestedPriceAtOneMillion()
+    {
+        var active = ListingWithPrice(1_000_000m, originalPrice: 1_000_000m);
+        active.Publish();
+        await _listings.AddAsync(active);
+
+        var result = await Handler().HandleAsync(Query(condition: Condition.New));
 
         (result.IsSuccess).Should().BeTrue();
         (result.Value.SuggestedPrice).Should().Be(1_000_000m);
