@@ -11,9 +11,11 @@ public class ErrorHttpExtensionsTests
 
     [Theory]
     [InlineData(ErrorType.Validation, StatusCodes.Status400BadRequest)]
+    [InlineData(ErrorType.Unauthorized, StatusCodes.Status401Unauthorized)]
     [InlineData(ErrorType.Forbidden, StatusCodes.Status403Forbidden)]
     [InlineData(ErrorType.NotFound, StatusCodes.Status404NotFound)]
     [InlineData(ErrorType.Conflict, StatusCodes.Status409Conflict)]
+    [InlineData(ErrorType.Unavailable, StatusCodes.Status503ServiceUnavailable)]
     public void Given_ErrorHttpExtensions_When_Executing_Then_MapsErrorTypeToStatus(ErrorType type, int expected)
     {
         var error = new Error(type, "Test.Code", "message");
