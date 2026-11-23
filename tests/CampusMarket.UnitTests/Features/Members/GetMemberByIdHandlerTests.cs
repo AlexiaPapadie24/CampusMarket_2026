@@ -30,7 +30,6 @@ public sealed class GetMemberByIdHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Id.Should().Be(member.Id);
         result.Value.Name.Should().Be(member.Name);
-        result.Value.Email.Should().Be(member.Email.Value);
     }
 
     [Fact]
@@ -43,9 +42,7 @@ public sealed class GetMemberByIdHandlerTests
         var result = await _handler.HandleAsync(query);
 
         // Assert
-        result.IsSuccess.Should().BeFalse();
-        result.Error!.Type.Should().Be(ErrorType.NotFound);
-        result.Error.Code.Should().Be("Member.NotFound");
+        ResultAssert.Failed(result, ErrorType.NotFound, "Member.NotFound");
     }
 
     [Fact]
@@ -58,8 +55,6 @@ public sealed class GetMemberByIdHandlerTests
         var result = await _handler.HandleAsync(query);
 
         // Assert
-        result.IsSuccess.Should().BeFalse();
-        result.Error!.Type.Should().Be(ErrorType.Validation);
-        result.Error.Code.Should().Be("Member.IdRequired");
+        ResultAssert.Failed(result, ErrorType.Validation, "Member.IdRequired");
     }
 }

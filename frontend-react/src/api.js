@@ -5,9 +5,12 @@ const API_URL = "http://localhost:5080/api/v1";
 
 const HTTP_ERROR_MESSAGES = {
     400: "Some of the information is invalid.",
+    401: "Please sign in and try again.",
     403: "You do not have permission to perform this action.",
     404: "The requested item could not be found.",
-    409: "This action conflicts with the current data."
+    409: "This action conflicts with the current data.",
+    429: "Too many attempts. Please wait a moment and try again.",
+    503: "This service is temporarily unavailable."
 };
 
 function fail(message, status, code, apiMessage) {
@@ -19,7 +22,30 @@ function fail(message, status, code, apiMessage) {
 }
 
 async function request(method, path, body) {
+    const isAuthRequest = path.startsWith("/auth/");
     const options = { method, headers: {} };
+    if (isAuthRequest) options.credentials = "include";
+
+    if (isAuthRequest && !["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase())) {
+        let csrfResponse;
+        try {
+            csrfResponse = await fetch(API_URL + "/auth/csrf", {
+                method: "GET",
+                credentials: "include",
+                cache: "no-store"
+            });
+        } catch {
+            throw new Error("The API could not be reached. Check that it is running at http://localhost:5080.");
+        }
+
+        if (!csrfResponse.ok) {
+            throw new Error("Could not establish a secure request. Refresh the page and try again.");
+        }
+
+        const csrf = await csrfResponse.json();
+        options.headers["X-CSRF-TOKEN"] = csrf.requestToken;
+    }
+
     if (body !== undefined) {
         options.headers["Content-Type"] = "application/json";
         options.body = JSON.stringify(body);
@@ -42,6 +68,14 @@ async function request(method, path, body) {
 
 // ---------- Members ----------
 export const getMembers = () => request("GET", "/members");
+export const getCurrentMember = () => request("GET", "/auth/me");
+export const register = (data) => request("POST", "/auth/register", data);
+export const login = (data) => request("POST", "/auth/login", data);
+export const logout = () => request("POST", "/auth/logout");
+export const confirmEmail = (data) => request("POST", "/auth/confirm-email", data);
+export const resendConfirmation = (data) => request("POST", "/auth/resend-confirmation", data);
+export const requestPasswordReset = (data) => request("POST", "/auth/forgot-password", data);
+export const resetPassword = (data) => request("POST", "/auth/reset-password", data);
 
 // ---------- Listings (T4 + T5) ----------
 export function getListings({ category, minPrice, maxPrice, page, pageSize, sellerId }) {
@@ -69,17 +103,3 @@ export const reserveListing = (listingId, buyerId) =>
     request("POST", "/listings/" + listingId + "/reservations", { buyerId });
 export const cancelReservation = (reservationId, buyerId) =>
     request("POST", "/reservations/" + reservationId + "/cancel", { buyerId });
-
-// ---------- Current member (no authentication: the chosen member id is kept in the browser) ----------
-const CURRENT_MEMBER_KEY = "currentMemberId";
-const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export function loadCurrentMemberId() {
-    const id = localStorage.getItem(CURRENT_MEMBER_KEY);
-    return id && GUID.test(id) ? id : "";
-}
-
-export function saveCurrentMemberId(id) {
-    if (id && GUID.test(id)) localStorage.setItem(CURRENT_MEMBER_KEY, id);
-    else localStorage.removeItem(CURRENT_MEMBER_KEY);
-}

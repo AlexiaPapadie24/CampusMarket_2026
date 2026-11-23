@@ -1,26 +1,35 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
-import { getMembers, loadCurrentMemberId, saveCurrentMemberId } from "../api.js";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext.jsx";
+import { getMembers } from "../api.js";
 
-// The frame of every screen: masthead, "You are" picker and the three tabs.
-// The current member and the member list go to the pages through <Outlet context>.
 export default function Layout() {
+    const { member, loading, authError, signOut } = useAuth();
     const [members, setMembers] = useState([]);
-    const [memberId, setMemberId] = useState(loadCurrentMemberId());
+    const [directoryError, setDirectoryError] = useState("");
+    const [signOutError, setSignOutError] = useState("");
+    const navigate = useNavigate();
 
     useEffect(() => {
+        let active = true;
         getMembers()
             .then((list) => {
-                setMembers(list);
-                // forget a saved member that no longer exists
-                if (!list.some((m) => m.id === loadCurrentMemberId())) chooseMember("");
+                if (active) setMembers(list);
             })
-            .catch(() => setMembers([]));
+            .catch((error) => {
+                if (active) setDirectoryError(error.message);
+            });
+        return () => { active = false; };
     }, []);
 
-    function chooseMember(id) {
-        saveCurrentMemberId(id);
-        setMemberId(id);
+    async function handleSignOut() {
+        setSignOutError("");
+        try {
+            await signOut();
+            navigate("/board");
+        } catch (error) {
+            setSignOutError(error.message);
+        }
     }
 
     return (
@@ -31,12 +40,18 @@ export default function Layout() {
                     <p>Textbooks, problem sets, laptops and lab gear, pinned up by students who no longer need them.</p>
                 </div>
 
-                <div className="whoami">
-                    <label htmlFor="member">You are</label>
-                    <select id="member" value={memberId} onChange={(e) => chooseMember(e.target.value)}>
-                        <option value="">{members.length ? "Choose a member" : "No members yet"}</option>
-                        {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                    </select>
+                <div className="account-card">
+                    {loading ? <span>Checking session…</span> : member ? (
+                        <>
+                            <span className="account-name">Signed in as <b>{member.name}</b></span>
+                            <button className="btn btn-small" type="button" onClick={handleSignOut}>Sign out</button>
+                        </>
+                    ) : (
+                        <>
+                            <NavLink className="btn btn-small" to="/login">Sign in</NavLink>
+                            <NavLink className="btn btn-small btn-ink" to="/register">Join</NavLink>
+                        </>
+                    )}
                 </div>
 
                 <nav className="tabs" aria-label="Screens">
@@ -49,7 +64,10 @@ export default function Layout() {
 
             <main>
                 <div className="view">
-                    <Outlet context={{ memberId, members }} />
+                    {authError && <p className="notice-error" role="alert">Authentication status could not be loaded: {authError}</p>}
+                    {directoryError && <p className="notice-error" role="alert">Seller names could not be loaded: {directoryError}</p>}
+                    {signOutError && <p className="notice-error" role="alert">{signOutError}</p>}
+                    <Outlet context={{ memberId: member?.id || "", member, members }} />
                 </div>
             </main>
         </>

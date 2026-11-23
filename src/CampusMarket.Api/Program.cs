@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
+using CampusMarket.Api.Features.Auth;
 using CampusMarket.Api.Features.Listings;
 using CampusMarket.Api.Features.Members;
 using CampusMarket.Api.Features.Reservations.CancelReservation;
@@ -23,6 +24,9 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 // Persistence is selected from "Persistence:Provider" (defaults to InMemory).
 builder.AddPersistence();
 
+// Browser authentication uses Identity-backed SQLite accounts and cookie sessions.
+builder.Services.AddAuthServices(builder.Configuration, builder.Environment);
+
 // Members: every handler registered against its CQRS interface.
 builder.Services.AddMembersHandlers();
 
@@ -37,13 +41,18 @@ builder.Services.AddListingsHandlers();
 // CORS — only the frontend origins listed in appsettings.json (Cors:AllowedOrigins) may call the API.
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
-    options.AddDefaultPolicy(policy => policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()));
+    options.AddDefaultPolicy(policy =>
+        policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
 var app = builder.Build();
 app.UseCors();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
 // Feature endpoints (one vertical slice each, endpoints hold no logic).
-app.MapMembersEndpoints();       // group /api/v1/members: CreateMember, GetMemberById, GetMembers, UpdateMember, DeleteMember
+app.MapAuthEndpoints();
+app.MapMembersEndpoints(app.Environment.IsDevelopment());
 app.MapListingsEndpoints();      // group /api/v1/listings: CreateListing, GetListings, GetListingById, UpdateListing, DeleteListing, PublishListing, ConfirmSale, SuggestPrice
 app.MapReserveListingEndpoint();
 app.MapGetMemberReservationsEndpoint();

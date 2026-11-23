@@ -1,4 +1,7 @@
 using CampusMarket.Api.Infrastructure.Ef;
+using CampusMarket.Api.Features.Auth;
+using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -18,23 +21,52 @@ internal sealed class EfCoreApiFactory : WebApplicationFactory<Program>, IAsyncD
 
     private readonly string _connectionString;
     private readonly SqliteConnection _connection;
+    private readonly TestAuthEmailSender _emailSender;
     private HttpClient? _client;
+    private readonly List<HttpClient> _memberClients = [];
 
-    private EfCoreApiFactory()
+    private EfCoreApiFactory(bool emailConfigured)
     {
         _connectionString = $"Data Source=CampusMarket_{Guid.NewGuid():N};Mode=Memory;Cache=Shared";
         _connection = new SqliteConnection(_connectionString);
+        _emailSender = new TestAuthEmailSender(emailConfigured);
     }
 
     public HttpClient Client => _client ?? throw new InvalidOperationException("The test client has not been created.");
+    public TestAuthEmailSender EmailSender => _emailSender;
+    internal sealed record TestMember(Guid Id, string Name, string Email, HttpClient Client);
 
-    public static async Task<EfCoreApiFactory> CreateAsync()
+    public async Task<TestMember> CreateMemberAsync(string name, string email)
+    {
+        var client = CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+        _memberClients.Add(client);
+
+        using var registerResponse = await client.PostAsJsonWithCsrfAsync(
+            "/api/v1/auth/register",
+            new { name, email, password = "CampusMarket-Test-Password-12" });
+        registerResponse.EnsureSuccessStatusCode();
+        var registration = await registerResponse.Content.ReadFromJsonAsync<JsonElement>();
+        var memberId = registration.GetProperty("id").GetGuid();
+        var confirmationToken = _emailSender.GetConfirmationToken(email);
+
+        using var confirmationResponse = await client.PostAsJsonWithCsrfAsync(
+            "/api/v1/auth/confirm-email",
+            new { email, token = confirmationToken });
+        confirmationResponse.EnsureSuccessStatusCode();
+
+        using var currentResponse = await client.GetAsync("/api/v1/auth/me");
+        currentResponse.EnsureSuccessStatusCode();
+
+        return new TestMember(memberId, name, email, client);
+    }
+
+    public static async Task<EfCoreApiFactory> CreateAsync(bool emailConfigured = true)
     {
         await StartupLock.WaitAsync();
         var oldProvider = Environment.GetEnvironmentVariable(ProviderEnvironmentVariable);
         var oldConnectionString = Environment.GetEnvironmentVariable(ConnectionStringEnvironmentVariable);
 
-        var factory = new EfCoreApiFactory();
+        var factory = new EfCoreApiFactory(emailConfigured);
         try
         {
             Environment.SetEnvironmentVariable(ProviderEnvironmentVariable, "EfCore");
@@ -74,6 +106,8 @@ internal sealed class EfCoreApiFactory : WebApplicationFactory<Program>, IAsyncD
             services.RemoveAll<DbContextOptions<AppDbContext>>();
             services.RemoveAll<DbContextOptions>();
             services.AddDbContext<AppDbContext>(options => options.UseSqlite(_connectionString));
+            services.RemoveAll<IAuthEmailSender>();
+            services.AddSingleton<IAuthEmailSender>(_emailSender);
         });
     }
 
@@ -82,6 +116,8 @@ internal sealed class EfCoreApiFactory : WebApplicationFactory<Program>, IAsyncD
         try
         {
             _client?.Dispose();
+            foreach (var client in _memberClients)
+                client.Dispose();
         }
         finally
         {
@@ -94,5 +130,6 @@ internal sealed class EfCoreApiFactory : WebApplicationFactory<Program>, IAsyncD
                 await _connection.DisposeAsync();
             }
         }
+
     }
 }

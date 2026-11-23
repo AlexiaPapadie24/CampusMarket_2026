@@ -1,5 +1,8 @@
 using CampusMarket.Api.Domain;
 using CampusMarket.Api.Infrastructure.Ef.Configurations;
+using CampusMarket.Api.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace CampusMarket.Api.Infrastructure.Ef;
@@ -9,7 +12,7 @@ namespace CampusMarket.Api.Infrastructure.Ef;
 /// <see cref="EfUnitOfWork"/> of one request share one context (and therefore one unit of work).
 /// The schema is created with <c>EnsureCreated</c> (no migrations).
 /// </summary>
-public sealed class AppDbContext : DbContext
+public sealed class AppDbContext : IdentityDbContext<CampusMarketIdentityUser, IdentityRole<Guid>, Guid>
 {
     public AppDbContext(DbContextOptions<AppDbContext> options)
         : base(options)
@@ -24,6 +27,7 @@ public sealed class AppDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfiguration(new ListingConfiguration());
         modelBuilder.ApplyConfiguration(new MemberConfiguration());
         modelBuilder.ApplyConfiguration(new ReservationConfiguration());

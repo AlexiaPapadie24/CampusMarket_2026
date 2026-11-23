@@ -1,26 +1,38 @@
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AuthProvider } from "./auth/AuthContext.jsx";
+import RequireAuth from "./auth/RequireAuth.jsx";
 import Layout from "./components/Layout.jsx";
 import BoardPage from "./pages/BoardPage.jsx";
 import FlyerDetailsPage from "./pages/FlyerDetailsPage.jsx";
 import StallPage from "./pages/StallPage.jsx";
 import MyReservationsPage from "./pages/MyReservationsPage.jsx";
 import MakeFlyerPage from "./pages/MakeFlyerPage.jsx";
+import LoginPage from "./pages/LoginPage.jsx";
+import RegisterPage from "./pages/RegisterPage.jsx";
+import ConfirmEmailPage from "./pages/ConfirmEmailPage.jsx";
+import PasswordRecoveryPage from "./pages/PasswordRecoveryPage.jsx";
 
 // One route per screen. HashRouter keeps addresses like /#/board, so any static server works.
 export default function App() {
     return (
-        <HashRouter>
-            <Routes>
-                <Route element={<Layout />}>
-                    <Route path="/" element={<Navigate to="/board" replace />} />
-                    <Route path="/board" element={<BoardPage />} />              {/* T4: list + filters + pages */}
-                    <Route path="/board/:id" element={<FlyerDetailsPage />} />   {/* T4: details */}
-                    <Route path="/stall" element={<StallPage />} />              {/* T5: my listings by status */}
-                    <Route path="/reservations" element={<MyReservationsPage />} />
-                    <Route path="/flyer" element={<MakeFlyerPage />} />          {/* T5: new draft */}
-                    <Route path="/flyer/:id" element={<MakeFlyerPage />} />      {/* T5: edit */}
-                </Route>
-            </Routes>
-        </HashRouter>
+        <AuthProvider>
+            <HashRouter>
+                <Routes>
+                    <Route element={<Layout />}>
+                        <Route path="/" element={<Navigate to="/board" replace />} />
+                        <Route path="/board" element={<BoardPage />} />
+                        <Route path="/board/:id" element={<FlyerDetailsPage />} />
+                        <Route path="/login" element={<LoginPage />} />
+                        <Route path="/register" element={<RegisterPage />} />
+                        <Route path="/confirm-email" element={<ConfirmEmailPage />} />
+                        <Route path="/recover-password" element={<PasswordRecoveryPage />} />
+                        <Route path="/stall" element={<StallPage />} />
+                        <Route path="/reservations" element={<RequireAuth><MyReservationsPage /></RequireAuth>} />
+                        <Route path="/flyer" element={<RequireAuth><MakeFlyerPage /></RequireAuth>} />
+                        <Route path="/flyer/:id" element={<RequireAuth><MakeFlyerPage /></RequireAuth>} />
+                    </Route>
+                </Routes>
+            </HashRouter>
+        </AuthProvider>
     );
 }
