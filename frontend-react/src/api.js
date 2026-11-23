@@ -90,6 +90,7 @@ export function getListings({ category, minPrice, maxPrice, page, pageSize, sell
 }
 
 export const getListing = (id) => request("GET", "/listings/" + id);
+export const suggestPrice = (data) => request("POST", "/listings/price-suggestion", data);
 export const createListing = (listing) => request("POST", "/listings", listing);
 export const updateListing = (id, listing) => request("PUT", "/listings/" + id, listing);
 export const deleteListing = (id) => request("DELETE", "/listings/" + id);

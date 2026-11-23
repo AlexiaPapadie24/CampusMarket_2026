@@ -255,3 +255,32 @@ a.flyer { color: inherit; text-decoration: none; display: block; }
 .reserve-panel h3 { margin-top: 0; }
 .res-reason { color: var(--orange); font-weight: 600; }
 .res-ok { color: var(--green); font-weight: 600; }
+
+/* ---------- Price guide (T6) ---------- */
+.eyebrow { margin: 0; text-transform: uppercase; letter-spacing: .08em; font-size: .72rem; font-weight: 700; color: var(--ink-soft); }
+.price-guide-result {
+    position: relative; background: var(--paper); padding: 26px; border-top: 8px solid var(--yellow);
+    box-shadow: 0 14px 26px -10px rgba(28, 30, 60, .4); transform: rotate(.6deg);
+}
+.price-guide-amount {
+    display: inline-block; margin: 6px 0 22px; padding: 2px 10px 0; background: var(--yellow);
+    font-family: var(--display); font-size: clamp(3rem, 8vw, 4.8rem); font-weight: 900; line-height: .9;
+    font-variant-numeric: tabular-nums; transform: rotate(-2deg);
+}
+.price-guide-facts { display: grid; gap: 10px; margin: 0; }
+.price-guide-facts div { display: grid; grid-template-columns: 8.5rem 1fr; gap: 12px; padding-bottom: 8px; border-bottom: 2px dotted color-mix(in srgb, var(--ink-soft) 55%, transparent); }
+.price-guide-facts dt { color: var(--ink-soft); font-weight: 600; }
+.price-guide-facts dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.price-badge { display: inline-block; padding: 1px 9px; border: 2px solid currentColor; border-radius: 999px; font-size: .78rem; font-weight: 700; }
+.price-badge-model { color: var(--green); }
+.price-badge-baseline { color: var(--orange); }
+.price-guide-source { margin: 16px 0 0; color: var(--ink-soft); font-size: .9rem; }
+.price-guide-disclaimer { margin: 16px 0 0; padding-top: 14px; border-top: 2px solid var(--ink); font-size: .9rem; }
+.price-guide-placeholder {
+    display: grid; gap: 8px; padding: 24px; border: 3px dashed var(--ink-soft);
+    background: rgba(251, 251, 247, .65); color: var(--ink-soft);
+}
+.price-guide-placeholder p { margin: 0; }
+@media (max-width: 640px) {
+    .price-guide-facts div { grid-template-columns: 1fr; gap: 2px; }
+}

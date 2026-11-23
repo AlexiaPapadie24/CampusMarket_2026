@@ -7,6 +7,7 @@ import FlyerDetailsPage from "./pages/FlyerDetailsPage.jsx";
 import StallPage from "./pages/StallPage.jsx";
 import MyReservationsPage from "./pages/MyReservationsPage.jsx";
 import MakeFlyerPage from "./pages/MakeFlyerPage.jsx";
+import PriceSuggestionPage from "./pages/PriceSuggestionPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
 import ConfirmEmailPage from "./pages/ConfirmEmailPage.jsx";
@@ -27,6 +28,7 @@ export default function App() {
                         <Route path="/confirm-email" element={<ConfirmEmailPage />} />
                         <Route path="/recover-password" element={<PasswordRecoveryPage />} />
                         <Route path="/stall" element={<StallPage />} />
+                        <Route path="/price-suggestion" element={<PriceSuggestionPage />} />
                         <Route path="/reservations" element={<RequireAuth><MyReservationsPage /></RequireAuth>} />
                         <Route path="/flyer" element={<RequireAuth><MakeFlyerPage /></RequireAuth>} />
                         <Route path="/flyer/:id" element={<RequireAuth><MakeFlyerPage /></RequireAuth>} />
