@@ -1,6 +1,6 @@
 // One place for every HTTP call to the API.
 // The API returns errors as { code, message }; we turn them into an Error with a readable message.
-
+// The Error also carries status, code and apiMessage so the screens can show friendly texts.
 const API_URL = "http://localhost:5080/api/v1";
 
 const HTTP_ERROR_MESSAGES = {
@@ -10,38 +10,40 @@ const HTTP_ERROR_MESSAGES = {
     409: "This action conflicts with the current data."
 };
 
+function fail(message, status, code, apiMessage) {
+    const error = new Error(message);
+    error.status = status;
+    error.code = code || null;
+    error.apiMessage = apiMessage || null;
+    return error;
+}
+
 async function request(method, path, body) {
     const options = { method, headers: {} };
     if (body !== undefined) {
         options.headers["Content-Type"] = "application/json";
         options.body = JSON.stringify(body);
     }
-
     let response;
     try {
         response = await fetch(API_URL + path, options);
     } catch {
-        throw new Error("The API could not be reached. Check that it is running at http://localhost:5080.");
+        throw fail("The API could not be reached. Check that it is running at http://localhost:5080.", 0, "Network.Unreachable");
     }
-
     if (response.status === 204) return null;
-
     const data = await response.json().catch(() => null);
-
     if (!response.ok) {
         const prefix = HTTP_ERROR_MESSAGES[response.status] || "The request failed.";
-        throw new Error(data && data.message ? prefix + " " + data.message : prefix);
+        const apiMessage = data && data.message ? data.message : null;
+        throw fail(apiMessage ? prefix + " " + apiMessage : prefix, response.status, data && data.code, apiMessage);
     }
-
     return data;
 }
 
 // ---------- Members ----------
-
 export const getMembers = () => request("GET", "/members");
 
 // ---------- Listings (T4 + T5) ----------
-
 export function getListings({ category, minPrice, maxPrice, page, pageSize, sellerId }) {
     const params = new URLSearchParams();
     if (category) params.set("category", category);
@@ -61,11 +63,15 @@ export const publishListing = (id, sellerId) => request("POST", "/listings/" + i
 export const confirmSale = (id, sellerId, soldPrice) =>
     request("POST", "/listings/" + id + "/confirm-sale", { sellerId, soldPrice });
 
+// ---------- Reservations (T7) ----------
+export const getMyReservations = (memberId) => request("GET", "/members/" + memberId + "/reservations");
+export const reserveListing = (listingId, buyerId) =>
+    request("POST", "/listings/" + listingId + "/reservations", { buyerId });
+export const cancelReservation = (reservationId, buyerId) =>
+    request("POST", "/reservations/" + reservationId + "/cancel", { buyerId });
+
 // ---------- Current member (no authentication: the chosen member id is kept in the browser) ----------
-
 const CURRENT_MEMBER_KEY = "currentMemberId";
-
-// Member ids are GUIDs. Only a valid GUID is read from or written to the browser storage.
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function loadCurrentMemberId() {
