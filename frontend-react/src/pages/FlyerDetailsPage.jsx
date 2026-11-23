@@ -1,21 +1,27 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useOutletContext, useParams } from "react-router-dom";
 import { getListing } from "../api.js";
 import { categoryOf, discount, formatPrice } from "../constants.js";
+import ReservePanel from "../components/ReservePanel.jsx";
 
 // T4 — Details of one listing, drawn as a big flyer. The id comes from the address: /board/:id
+// T7 — With the reserve panel under it. After a reservation the listing is loaded again.
 export default function FlyerDetailsPage() {
     const { id } = useParams();
     const { members } = useOutletContext();
     const [listing, setListing] = useState(null);
     const [error, setError] = useState("");
 
-    useEffect(() => {
+    const loadListing = useCallback(() => {
         setError("");
-        getListing(id)
+        return getListing(id)
             .then(setListing)
-            .catch((e) => setError(e.message)); // e.g. 404 when the listing does not exist
+            .catch((e) => setError(e.message));
     }, [id]);
+
+    useEffect(() => {
+        void loadListing();
+    }, [loadListing]);
 
     if (error) {
         return (
@@ -25,7 +31,6 @@ export default function FlyerDetailsPage() {
             </section>
         );
     }
-
     if (!listing) return <p className="loading">Loading the flyer…</p>;
 
     const category = categoryOf(listing.category);
@@ -36,7 +41,6 @@ export default function FlyerDetailsPage() {
     return (
         <section>
             <Link to="/board" className="back">‹ Back to the board</Link>
-
             <article className="details">
                 <div className="sheet-flyer" style={{ "--c": category.ink }}>
                     <span className="cat" style={{ alignSelf: "flex-start" }}>{category.label}</span>
@@ -46,7 +50,6 @@ export default function FlyerDetailsPage() {
                         {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <span key={n}>{tabText}</span>)}
                     </div>
                 </div>
-
                 <div className="sheet-facts">
                     <span className={"status s-" + listing.status.toLowerCase()}>{listing.status}</span>
                     {listing.soldPrice !== null && <span className="sold-banner">Sold for {formatPrice(listing.soldPrice)}</span>}
@@ -59,6 +62,7 @@ export default function FlyerDetailsPage() {
                     </dl>
                 </div>
             </article>
+            <ReservePanel listing={listing} onChanged={loadListing} />
         </section>
     );
 }

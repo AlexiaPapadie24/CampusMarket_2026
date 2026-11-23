@@ -57,6 +57,7 @@ export default function Layout() {
                 <nav className="tabs" aria-label="Screens">
                     <NavLink to="/board" className="tab">The board</NavLink>
                     <NavLink to="/stall" className="tab">My stall</NavLink>
+                    <NavLink to="/reservations" className="tab">My reservations</NavLink>
                     <NavLink to="/flyer" className="tab">Make a flyer</NavLink>
                 </nav>
             </header>

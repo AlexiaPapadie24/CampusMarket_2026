@@ -1,6 +1,6 @@
 // One place for every HTTP call to the API.
 // The API returns errors as { code, message }; we turn them into an Error with a readable message.
-
+// The Error also carries status, code and apiMessage so the screens can show friendly texts.
 const API_URL = "http://localhost:5080/api/v1";
 
 const HTTP_ERROR_MESSAGES = {
@@ -12,6 +12,14 @@ const HTTP_ERROR_MESSAGES = {
     429: "Too many attempts. Please wait a moment and try again.",
     503: "This service is temporarily unavailable."
 };
+
+function fail(message, status, code, apiMessage) {
+    const error = new Error(message);
+    error.status = status;
+    error.code = code || null;
+    error.apiMessage = apiMessage || null;
+    return error;
+}
 
 async function request(method, path, body) {
     const isAuthRequest = path.startsWith("/auth/");
@@ -42,31 +50,23 @@ async function request(method, path, body) {
         options.headers["Content-Type"] = "application/json";
         options.body = JSON.stringify(body);
     }
-
     let response;
     try {
         response = await fetch(API_URL + path, options);
     } catch {
-        throw new Error("The API could not be reached. Check that it is running at http://localhost:5080.");
+        throw fail("The API could not be reached. Check that it is running at http://localhost:5080.", 0, "Network.Unreachable");
     }
-
     if (response.status === 204) return null;
-
     const data = await response.json().catch(() => null);
-
     if (!response.ok) {
         const prefix = HTTP_ERROR_MESSAGES[response.status] || "The request failed.";
-        const error = new Error(data && data.message ? data.message : prefix);
-        error.status = response.status;
-        error.code = data && data.code;
-        throw error;
+        const apiMessage = data && data.message ? data.message : null;
+        throw fail(apiMessage ? prefix + " " + apiMessage : prefix, response.status, data && data.code, apiMessage);
     }
-
     return data;
 }
 
 // ---------- Members ----------
-
 export const getMembers = () => request("GET", "/members");
 export const getCurrentMember = () => request("GET", "/auth/me");
 export const register = (data) => request("POST", "/auth/register", data);
@@ -78,7 +78,6 @@ export const requestPasswordReset = (data) => request("POST", "/auth/forgot-pass
 export const resetPassword = (data) => request("POST", "/auth/reset-password", data);
 
 // ---------- Listings (T4 + T5) ----------
-
 export function getListings({ category, minPrice, maxPrice, page, pageSize, sellerId }) {
     const params = new URLSearchParams();
     if (category) params.set("category", category);
@@ -97,3 +96,10 @@ export const deleteListing = (id) => request("DELETE", "/listings/" + id);
 export const publishListing = (id, sellerId) => request("POST", "/listings/" + id + "/publish", { sellerId });
 export const confirmSale = (id, sellerId, soldPrice) =>
     request("POST", "/listings/" + id + "/confirm-sale", { sellerId, soldPrice });
+
+// ---------- Reservations (T7) ----------
+export const getMyReservations = (memberId) => request("GET", "/members/" + memberId + "/reservations");
+export const reserveListing = (listingId, buyerId) =>
+    request("POST", "/listings/" + listingId + "/reservations", { buyerId });
+export const cancelReservation = (reservationId, buyerId) =>
+    request("POST", "/reservations/" + reservationId + "/cancel", { buyerId });
