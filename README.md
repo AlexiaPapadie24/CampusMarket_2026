@@ -84,7 +84,8 @@ The suggestion is advisory only. The seller always sets the final price.
 | Runtime / API | .NET 10, Minimal APIs |
 | Code organization | Vertical slices |
 | Application layer | CQRS with hand-written command and query handlers |
-| Persistence | Repository + Unit of Work behind interfaces. **Implemented:** in-memory repositories (`ConcurrentDictionary<Guid, T>`, singleton, default for quick demos) and EF Core + SQLite (`Persistence:Provider=EfCore`). The SQLite provider enforces R8 with the `Listing.Version` concurrency token. |
+| Persistence | Repository + Unit of Work behind interfaces. **Implemented:** in-memory repositories (`ConcurrentDictionary<Guid, T>`, singleton) and EF Core + SQLite (`Persistence:Provider=EfCore`, configured by default). The SQLite provider enforces R8 with the `Listing.Version` concurrency token. |
+| Member accounts | ASP.NET Core Identity, email confirmation, password recovery, HttpOnly cookie authentication and anti-forgery tokens |
 | Error handling | `Result<T>` for expected errors; exceptions only for unexpected failures |
 | Time | `TimeProvider` for all clock-dependent logic |
 | Machine learning | ML.NET (`Microsoft.ML`, `Microsoft.ML.FastTree`) |
@@ -576,11 +577,20 @@ All public routes are versioned under `/api/v1`. The prefix is defined once in
 
 | Method | Route | Slice | Success | Status |
 |--------|-------|-------|---------|--------|
-| `POST` | `/api/v1/members` | CreateMember | 201 | Implemented |
+| `POST` | `/api/v1/auth/register` | RegisterMember | 201 | Implemented |
+| `GET` | `/api/v1/auth/csrf` | GetAuthCsrfToken | 200 | Implemented |
+| `POST` | `/api/v1/auth/login` | LoginMember | 200 | Implemented |
+| `POST` | `/api/v1/auth/logout` | LogoutMember | 204 | Implemented |
+| `GET` | `/api/v1/auth/me` | GetCurrentMember | 200 | Implemented |
+| `POST` | `/api/v1/auth/confirm-email` | ConfirmMemberEmail | 200 | Implemented |
+| `POST` | `/api/v1/auth/resend-confirmation` | ResendMemberEmailConfirmation | 200 | Implemented |
+| `POST` | `/api/v1/auth/forgot-password` | RequestPasswordReset | 200 | Implemented |
+| `POST` | `/api/v1/auth/reset-password` | ResetMemberPassword | 200 | Implemented |
 | `GET` | `/api/v1/members` | GetMembers | 200 | Implemented |
 | `GET` | `/api/v1/members/{id}` | GetMemberById | 200 | Implemented |
-| `PUT` | `/api/v1/members/{id}` | UpdateMember | 200 | Implemented |
-| `DELETE` | `/api/v1/members/{id}` | DeleteMember | 204 | Implemented |
+| `POST` | `/api/v1/members` | CreateMember | 201 | Development-only; Admin role elsewhere |
+| `PUT` | `/api/v1/members/{id}` | UpdateMember | 200 | Admin role required |
+| `DELETE` | `/api/v1/members/{id}` | DeleteMember | 204 | Admin role required |
 | `POST` | `/api/v1/listings` | CreateListing | 201 | Implemented |
 | `GET` | `/api/v1/listings?category=&minPrice=&maxPrice=&page=&pageSize=&sellerId=` | GetListings | 200 | Implemented |
 | `GET` | `/api/v1/listings/{id}` | GetListingById | 200 | Implemented |
@@ -588,6 +598,15 @@ All public routes are versioned under `/api/v1`. The prefix is defined once in
 | `DELETE` | `/api/v1/listings/{id}` | DeleteListing | 204 | Implemented |
 | `POST` | `/api/v1/listings/{id}/publish` | PublishListing | 200 | Implemented |
 | `POST` | `/api/v1/listings/{id}/reservations` | ReserveListing | 201 | Implemented |
+
+Auth state-changing requests require a request token from `GET /api/v1/auth/csrf` in the
+`X-CSRF-TOKEN` header. Confirmation and password-reset links are sent through Brevo's transactional
+email API; tokens are not returned by the API or shown in the UI. The Brevo API key belongs in .NET
+User Secrets or environment variables, never in `appsettings.json`. After email confirmation, the API
+starts a cookie session. Listing and reservation routes are intentionally unchanged and do not yet
+require the member auth cookie.
+The schema is initialized with `EnsureCreated`; an existing SQLite file created before Identity
+was added will need a planned schema migration or a fresh database before it can store accounts.
 | `POST` | `/api/v1/reservations/{id}/cancel` | CancelReservation | 200 | Planned |
 | `POST` | `/api/v1/listings/{id}/confirm-sale` | ConfirmSale | 200 | Implemented |
 | `GET` | `/api/v1/members/{id}/reservations` | GetMyReservations | 200 | Planned |
@@ -799,7 +818,7 @@ gantt
 | Maximum active reservations per buyer | 3 |
 | Categories | Textbooks, ProblemSets, Laptops, LabEquipment, Other |
 | ML.NET on `net10.0` | To be verified in W3 |
-| Identification of the acting member | `memberId` in the request; no authentication in scope |
+| Member account authentication | ASP.NET Core Identity with email confirmation and HttpOnly cookie sessions; listing routes retain their existing `memberId` contract |
 
 ---
 
@@ -807,7 +826,9 @@ gantt
 
 **Prerequisites:** .NET 10 SDK, Postman, and Python 3 (only to serve the static frontend).
 
-1. **Run the API.** From the repository root, run `dotnet run --project src/CampusMarket.Api`. The API listens on `http://localhost:5080`, and every route starts with `/api/v1`. The default provider is in-memory, so data resets on every restart; set `Persistence__Provider=EfCore` to use SQLite instead (for example `Persistence__Provider=EfCore dotnet run --project src/CampusMarket.Api`).
+1. **Run the API.** From the repository root, run `dotnet run --project src/CampusMarket.Api`. The API listens on `http://localhost:5080`, and every route starts with `/api/v1`. SQLite is the default provider; configure `ConnectionStrings__CampusMarket` to select the database file.
 2. **Import the Postman collections.** In Postman, choose **Import** and select all the collection files from the `postman/` folder (`CampusMarket.postman_collection.json`, `CampusMarket.Listings.postman_collection.json` and `CampusMarket.EFCore-SQLite-Demo.postman_collection.json`). Each collection already sets `baseUrl` to `http://localhost:5080`.
 3. **Run the requests.** With the API running, open a collection folder and send its requests from top to bottom, because the `Setup` requests create the data the later ones use. To run everything at once, right-click a collection, choose **Run collection** and press **Run**; every request has tests that report pass or fail.
 4. **Run the frontend.** The frontend is plain HTML/CSS/JavaScript with no build step. From the repository root, run `python3 -m http.server 5500 --directory frontend` and open `http://localhost:5500/`. The API must be running on `http://localhost:5080`; `http://localhost:5500` is already in `Cors:AllowedOrigins`. The price suggestion page is `http://localhost:5500/price-suggestion.html`.
+5. **Run the React app.** In `frontend-react`, run `npm install` once and then `npm run dev`; open `http://localhost:5173`. The React app includes member registration and sign-in screens.
+6. **Configure email locally.** Create a Brevo API key and verify the sender address in Brevo. Set `AuthEmail:ApiKey` and `AuthEmail:SenderEmail` in .NET User Secrets; never put the API key in source control or the React app. Registration and password reset return `503` until the API key and verified sender are configured. For reliable delivery, use a sender on a domain you own and authenticate that domain with Brevo.

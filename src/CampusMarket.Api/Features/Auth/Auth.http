@@ -1,0 +1,74 @@
+@baseUrl = http://localhost:5080/api/v1
+@csrfToken = copy-requestToken-from-csrf-response
+@email = member@example.edu
+@password = CampusMarket-Development-Password-12
+
+### Request a CSRF token
+GET {{baseUrl}}/auth/csrf
+
+### Register a member
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrfToken}}
+
+{
+  "name": "Campus Member",
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### Confirm email (normally open the confirmation link from the email)
+POST {{baseUrl}}/auth/confirm-email
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrfToken}}
+
+{
+  "email": "{{email}}",
+  "token": "token-from-confirmation-link"
+}
+
+### Resend email confirmation
+POST {{baseUrl}}/auth/resend-confirmation
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrfToken}}
+
+{
+  "email": "{{email}}"
+}
+
+### Sign in
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrfToken}}
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### Get the signed-in member
+GET {{baseUrl}}/auth/me
+
+### Sign out
+POST {{baseUrl}}/auth/logout
+X-CSRF-TOKEN: {{csrfToken}}
+
+### Request password reset
+POST {{baseUrl}}/auth/forgot-password
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrfToken}}
+
+{
+  "email": "{{email}}"
+}
+
+### Reset password (normally open the reset link from the email)
+POST {{baseUrl}}/auth/reset-password
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrfToken}}
+
+{
+  "email": "{{email}}",
+  "token": "token-from-reset-link",
+  "newPassword": "New-CampusMarket-Password-23"
+}

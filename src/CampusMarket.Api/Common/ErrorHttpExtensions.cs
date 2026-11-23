@@ -11,9 +11,11 @@ public static class ErrorHttpExtensions
     public static IResult ToHttpResult(this Error error) => error.Type switch
     {
         ErrorType.Validation => Results.BadRequest(ToPayload(error)),
+        ErrorType.Unauthorized => Results.Json(ToPayload(error), statusCode: StatusCodes.Status401Unauthorized),
         ErrorType.Forbidden => Results.Json(ToPayload(error), statusCode: StatusCodes.Status403Forbidden),
         ErrorType.NotFound => Results.NotFound(ToPayload(error)),
         ErrorType.Conflict => Results.Json(ToPayload(error), statusCode: StatusCodes.Status409Conflict),
+        ErrorType.Unavailable => Results.Json(ToPayload(error), statusCode: StatusCodes.Status503ServiceUnavailable),
         _ => Results.BadRequest(ToPayload(error))
     };
 
