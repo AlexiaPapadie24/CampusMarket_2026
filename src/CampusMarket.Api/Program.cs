@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using CampusMarket.Api.Features.Auth;
 using CampusMarket.Api.Features.Listings;
 using CampusMarket.Api.Features.Members;
+using CampusMarket.Api.Features.Messages;
 using CampusMarket.Api.Features.Reservations.CancelReservation;
 using CampusMarket.Api.Features.Reservations.GetMemberReservations;
 using CampusMarket.Api.Features.Reservations.ReserveListing;
@@ -35,6 +36,9 @@ builder.Services.AddScoped<ReserveListingHandler>();
 builder.Services.AddScoped<GetMemberReservationsHandler>();
 builder.Services.AddScoped<CancelReservationHandler>();
 
+// Messages: buyer-seller chat per listing.
+builder.Services.AddScoped<MessagesHandler>();
+
 // Listings: every handler registered against its CQRS interface.
 builder.Services.AddListingsHandlers();
 
@@ -57,6 +61,7 @@ app.MapListingsEndpoints();      // group /api/v1/listings: CreateListing, GetLi
 app.MapReserveListingEndpoint();
 app.MapGetMemberReservationsEndpoint();
 app.MapCancelReservationEndpoint();
+app.MapMessagesEndpoints();
 
 await app.RunAsync();
 

@@ -1,5 +1,6 @@
 using CampusMarket.Api.Domain.Listings;
 using CampusMarket.Api.Domain.Members;
+using CampusMarket.Api.Domain.Messages;
 using CampusMarket.Api.Domain.Reservations;
 using CampusMarket.Api.Infrastructure.Ef;
 using Microsoft.EntityFrameworkCore;
@@ -65,6 +66,7 @@ public static class PersistenceServiceCollectionExtensions
         services.AddScoped<IListingRepository, EfListingRepository>();
         services.AddScoped<IMemberRepository, EfMemberRepository>();
         services.AddScoped<IReservationRepository, EfReservationRepository>();
+        services.AddScoped<IMessageRepository, EfMessageRepository>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 
         services.AddHostedService<EfDatabaseInitializer>();
@@ -80,6 +82,7 @@ public static class PersistenceServiceCollectionExtensions
         services.AddSingleton<IListingRepository, InMemoryListingRepository>();
         services.AddSingleton<IMemberRepository, InMemoryMemberRepository>();
         services.AddSingleton<IReservationRepository, InMemoryReservationRepository>();
+        services.AddSingleton<IMessageRepository, InMemoryMessageRepository>();
         services.AddSingleton<IUnitOfWork, InMemoryUnitOfWork>();
         return services;
     }
