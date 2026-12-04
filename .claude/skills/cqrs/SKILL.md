@@ -1,6 +1,6 @@
 ---
 name: cqrs
-description: Generate or refactor the CQRS commands, queries and hand-written handlers of one resource in the CampusMarket API (.NET 10 minimal APIs, vertical slices). Use when asked to create a new slice, or to convert the slices of a resource (for example Listings or Members) to the project's CQRS shape. Produces command and query records, handlers behind ICommandHandler / IQueryHandler, one response record per slice, endpoints that use TypedResults, and one DI registration file per resource.
+description: Generate or refactor the CQRS commands, queries and hand-written handlers of one resource in the CampusMarket API (.NET 11 minimal APIs, vertical slices). Use when asked to create a new slice, or to convert the slices of a resource (for example Listings or Members) to the project's CQRS shape. Produces command and query records, handlers behind ICommandHandler / IQueryHandler, one response record per slice, endpoints that use TypedResults, and one DI registration file per resource.
 ---
 
 # CQRS commands, queries and handlers

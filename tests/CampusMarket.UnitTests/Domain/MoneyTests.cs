@@ -1,23 +1,24 @@
 using CampusMarket.Api.Common;
 using CampusMarket.Api.Domain.ValueObjects;
 using FluentAssertions;
+using System.Globalization;
 using Xunit;
 namespace CampusMarket.UnitTests.Domain;
 
 public class MoneyTests
 {
     [Theory]
-    [InlineData(0, 0)]
-    [InlineData(100, 100)]
-    [InlineData(100.456, 100.46)]
-    [InlineData(10.005, 10.01)]   // midpoint rounds away from zero
-    [InlineData(1000000, 1000000)]
-    public void Create_AcceptsValidAmounts_RoundedToTwoDecimals(double input, double expected)
+    [InlineData("0", "0")]
+    [InlineData("100", "100")]
+    [InlineData("100.456", "100.46")]
+    [InlineData("10.005", "10.01")]   // midpoint rounds away from zero
+    [InlineData("1000000", "1000000")]
+    public void Create_AcceptsValidAmounts_RoundedToTwoDecimals(string input, string expected)
     {
-        var result = Money.Create((decimal)input);
+        var result = Money.Create(decimal.Parse(input, CultureInfo.InvariantCulture));
 
         (result.IsSuccess).Should().BeTrue();
-        (result.Value.Amount).Should().Be((decimal)expected);
+        (result.Value.Amount).Should().Be(decimal.Parse(expected, CultureInfo.InvariantCulture));
     }
 
     [Theory]

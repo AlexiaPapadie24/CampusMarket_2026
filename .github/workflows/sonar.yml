@@ -19,10 +19,10 @@ jobs:
           distribution: zulu
           java-version: 17
 
-      - name: Set up .NET 10
+      - name: Set up .NET 11
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
 
       # Full history so SonarQube Cloud can tell new code from old code.
       - name: Check out the code

@@ -81,7 +81,7 @@ The suggestion is advisory only. The seller always sets the final price.
 
 | Area | Choice |
 |------|--------|
-| Runtime / API | .NET 10, Minimal APIs |
+| Runtime / API | .NET 11, Minimal APIs |
 | Code organization | Vertical slices |
 | Application layer | CQRS with hand-written command and query handlers |
 | Persistence | Repository + Unit of Work behind interfaces. **Implemented:** in-memory repositories (`ConcurrentDictionary<Guid, T>`, singleton) and EF Core + SQLite (`Persistence:Provider=EfCore`, configured by default). The SQLite provider enforces R8 with the `Listing.Version` concurrency token. |
@@ -780,7 +780,7 @@ gantt
 |------|-----------|-------|
 | W3 | Planning, private repository, README | All |
 | W4 | Solution skeleton, `Result<T>`, EF Core, Repository + UoW | Laura |
-| W4 | ML.NET compatibility check on `net10.0` | Mario |
+| W4 | ML.NET compatibility check on `net11.0` | Mario |
 | W5 | CreateMember | Ioana |
 | W5 | CreateListing, PublishListing | Alexia |
 | W5–W6 | Synthetic dataset, baseline | Mario |
@@ -820,14 +820,14 @@ gantt
 | Reservation duration | 48 hours |
 | Maximum active reservations per buyer | 3 |
 | Categories | Textbooks, ProblemSets, Laptops, LabEquipment, Other |
-| ML.NET on `net10.0` | To be verified in W3 |
+| ML.NET on `net11.0` | To be verified in W3 |
 | Member account authentication | ASP.NET Core Identity with email confirmation and HttpOnly cookie sessions; listing routes retain their existing `memberId` contract |
 
 ---
 
 ## 14. Running the Project
 
-**Prerequisites:** .NET 10 SDK, Postman, and Python 3 (only to serve the static frontend).
+**Prerequisites:** .NET 11 SDK, Postman, and Python 3 (only to serve the static frontend).
 
 1. **Run the API.** From the repository root, run `dotnet run --project src/CampusMarket.Api`. The API listens on `http://localhost:5080`, and every route starts with `/api/v1`. SQLite is the default provider; configure `ConnectionStrings__CampusMarket` to select the database file.
 2. **Import the Postman collections.** In Postman, choose **Import** and select all the collection files from the `postman/` folder (`CampusMarket.postman_collection.json`, `CampusMarket.Listings.postman_collection.json` and `CampusMarket.EFCore-SQLite-Demo.postman_collection.json`). Each collection already sets `baseUrl` to `http://localhost:5080`.
