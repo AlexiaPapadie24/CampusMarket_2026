@@ -1,7 +1,7 @@
+using System.Globalization;
 using CampusMarket.Api.Common;
 using CampusMarket.Api.Domain.ValueObjects;
 using FluentAssertions;
-using System.Globalization;
 using Xunit;
 namespace CampusMarket.UnitTests.Domain;
 
@@ -22,10 +22,10 @@ public class MoneyTests
     }
 
     [Theory]
-    [InlineData(-1)]
-    [InlineData(-0.01)]
-    public void Given_Money_When_Creating_Then_RejectsNegativeAmounts(double input)
-        => ResultAssert.Failed(Money.Create((decimal)input), ErrorType.Validation, "Money.Negative");
+    [InlineData("-1")]
+    [InlineData("-0.01")]
+    public void Given_Money_When_Creating_Then_RejectsNegativeAmounts(string input)
+        => ResultAssert.Failed(Money.Create(decimal.Parse(input, CultureInfo.InvariantCulture)), ErrorType.Validation, "Money.Negative");
 
     [Fact]
     public void Given_Money_When_Creating_Then_RejectsAmountsAboveTheLimit()
