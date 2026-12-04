@@ -19,7 +19,7 @@ jobs:
           distribution: zulu
           java-version: 17
 
-      - name: Set up .NET 10
+      - name: Set up .NET 11
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '11.0.x'
