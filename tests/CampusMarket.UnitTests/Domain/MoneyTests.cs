@@ -2,7 +2,6 @@ using System.Globalization;
 using CampusMarket.Api.Common;
 using CampusMarket.Api.Domain.ValueObjects;
 using FluentAssertions;
-using System.Globalization;
 using Xunit;
 namespace CampusMarket.UnitTests.Domain;
 
