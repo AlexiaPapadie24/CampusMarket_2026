@@ -3,6 +3,7 @@ import { Link, useOutletContext, useParams } from "react-router-dom";
 import { getListing } from "../api.js";
 import { categoryOf, discount, formatPrice } from "../constants.js";
 import ReservePanel from "../components/ReservePanel.jsx";
+import ChatPanel from "../components/ChatPanel.jsx";
 
 // T4 — Details of one listing, drawn as a big flyer. The id comes from the address: /board/:id
 // T7 — With the reserve panel under it. After a reservation the listing is loaded again.
@@ -63,6 +64,7 @@ export default function FlyerDetailsPage() {
                 </div>
             </article>
             <ReservePanel listing={listing} onChanged={loadListing} />
+            <ChatPanel listing={listing} />
         </section>
     );
 }

@@ -104,3 +104,9 @@ export const reserveListing = (listingId, buyerId) =>
     request("POST", "/listings/" + listingId + "/reservations", { buyerId });
 export const cancelReservation = (reservationId, buyerId) =>
     request("POST", "/reservations/" + reservationId + "/cancel", { buyerId });
+
+// ---------- Messages (Buyer-Seller Chat) ----------
+export const getListingMessages = (listingId, memberId) =>
+    request("GET", "/listings/" + listingId + "/messages?memberId=" + encodeURIComponent(memberId));
+export const sendListingMessage = (listingId, payload) =>
+    request("POST", "/listings/" + listingId + "/messages", payload);

@@ -284,3 +284,82 @@ a.flyer { color: inherit; text-decoration: none; display: block; }
 @media (max-width: 640px) {
     .price-guide-facts div { grid-template-columns: 1fr; gap: 2px; }
 }
+
+/* ---------- Buyer-Seller Chat Panel ---------- */
+.chat-panel {
+    margin-top: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    background: #fffdf8;
+    border: 2px solid #1e1e1e;
+    box-shadow: 4px 4px 0 #1e1e1e;
+}
+.chat-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.75rem;
+}
+.chat-header h3 {
+    margin: 0;
+}
+.chat-thread-picker {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+}
+.chat-messages {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    max-height: 300px;
+    overflow-y: auto;
+    padding: 0.75rem;
+    background: #f6f1e7;
+    border: 1px solid #d5ccb9;
+    margin-bottom: 0.75rem;
+}
+.chat-empty {
+    margin: 0;
+    color: #5b5549;
+    font-style: italic;
+}
+.chat-bubble {
+    max-width: 78%;
+    padding: 0.55rem 0.85rem;
+    border: 1.5px solid #1e1e1e;
+    background: #ffffff;
+}
+.chat-bubble.mine {
+    align-self: flex-end;
+    background: #e7f3ff;
+}
+.chat-bubble.theirs {
+    align-self: flex-start;
+    background: #ffffff;
+}
+.chat-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    font-size: 0.75rem;
+    color: #5b5549;
+    margin-bottom: 0.2rem;
+}
+.chat-bubble p {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+.chat-form {
+    display: flex;
+    gap: 0.5rem;
+}
+.chat-form input {
+    flex: 1;
+    padding: 0.55rem 0.75rem;
+    border: 1.5px solid #1e1e1e;
+    font: inherit;
+}
