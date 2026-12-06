@@ -6,6 +6,6 @@ try
 }
 catch (Exception exception)
 {
-    Console.Error.WriteLine($"Training failed: {exception.Message}");
+    await Console.Error.WriteLineAsync($"Training failed: {exception.Message}");
     return 1;
 }

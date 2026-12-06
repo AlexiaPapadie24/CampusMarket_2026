@@ -18,6 +18,11 @@ public static class ModelTrainer
     private const float TestFraction = 0.20f;
     private const int Seed = 42;
 
+    private static readonly JsonSerializerOptions MetadataJsonOptions = new()
+    {
+        WriteIndented = true
+    };
+
     public static int Run(string[] args)
     {
         var options = TrainerOptions.Parse(args);
@@ -119,9 +124,7 @@ public static class ModelTrainer
             BaselineRSquared: ToDecimal(baselineMetrics.RSquared),
             BeatsBaseline: beatsBaseline);
 
-        File.WriteAllText(
-            metadataPath,
-            JsonSerializer.Serialize(metadata, new JsonSerializerOptions { WriteIndented = true }));
+        File.WriteAllText(metadataPath, JsonSerializer.Serialize(metadata, MetadataJsonOptions));
 
         Console.WriteLine("=== ML.NET price model ===");
         Console.WriteLine($"Data:             {options.DataPath}");

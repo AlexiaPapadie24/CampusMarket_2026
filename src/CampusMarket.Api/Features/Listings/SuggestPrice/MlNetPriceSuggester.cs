@@ -1,6 +1,7 @@
 using System.Text.Json;
 using CampusMarket.Api.Domain;
 using CampusMarket.Ml;
+using Microsoft.Extensions.Logging;
 using Microsoft.ML;
 
 namespace CampusMarket.Api.Features.Listings.SuggestPrice;
@@ -14,6 +15,12 @@ public sealed class MlNetPriceSuggester : IPriceSuggester, IDisposable
 {
     private const decimal MaxPrice = 1_000_000m;
     private const decimal DefaultErrorRatio = 0.15m;
+
+    private static readonly Action<ILogger, string, decimal?, bool?, Exception?> LogModelLoaded =
+        LoggerMessage.Define<string, decimal?, bool?>(
+            LogLevel.Information,
+            new EventId(1, "PriceModelLoaded"),
+            "Loaded ML.NET price model from {ModelPath} (test RMSE: {Rmse}, synthetic data: {Synthetic}).");
 
     private readonly object _gate = new();
     private readonly PredictionEngine<PriceModelInput, PriceModelOutput>? _predictionEngine;
@@ -44,11 +51,7 @@ public sealed class MlNetPriceSuggester : IPriceSuggester, IDisposable
             _predictionEngine = mlContext.Model.CreatePredictionEngine<PriceModelInput, PriceModelOutput>(model);
             _metadata = LoadMetadata(metadataPath);
 
-            logger.LogInformation(
-                "Loaded ML.NET price model from {ModelPath} (test RMSE: {Rmse}, synthetic data: {Synthetic}).",
-                modelPath,
-                _metadata?.Rmse,
-                _metadata?.Synthetic);
+            LogModelLoaded(logger, modelPath, _metadata?.Rmse, _metadata?.Synthetic, null);
         }
         catch (Exception exception)
         {
