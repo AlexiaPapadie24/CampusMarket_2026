@@ -11,7 +11,18 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" />
+    <PackageReference Include="Microsoft.ML.FastTree" Version="6.0.0" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CampusMarket.Ml\CampusMarket.Ml.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The model is produced by tools/CampusMarket.ModelTrainer and loaded when the API starts. -->
+    <Content Include="Models\price-model.zip" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('Models\price-model.zip')" />
+    <Content Update="Models\price-model.metrics.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('Models\price-model.metrics.json')" />
   </ItemGroup>
 
   <ItemGroup>

@@ -62,8 +62,8 @@ CampusMarket lets students sell and buy used study materials on campus.
 - Browse listings with category and price filters, with paging.
 - Reserve a listing. The reservation holds the item for **48 hours**.
 
-> **Implemented in this iteration:** members CRUD, listings CRUD and publish, reservations with 48h expiry and R8, confirm sale, the baseline price suggestion and the static frontend.
-> **Planned:** cancel reservation, my reservations and the ML.NET model behind the price suggestion (UC3, UC8–UC10).
+> **Implemented in this iteration:** members CRUD, listings CRUD and publish, reservations with 48h expiry and R8, confirm sale, the ML.NET price suggestion with baseline fallback, and the React frontend.
+> **Planned:** cancel reservation, my reservations and retraining on real sales (UC3, UC8–UC10).
 
 ### Hard rule
 
@@ -380,7 +380,7 @@ flowchart LR
 | **Slice** | `SuggestPrice` |
 | **Actor** | Seller |
 | **Main flow** | The seller submits category, condition, age and original price. The system returns a suggested price and a range (± RMSE). |
-| **Alternative flows** | Model unavailable → the average price per category is returned with `mode: "baseline"`. |
+| **Alternative flows** | Model unavailable → the deterministic baseline is returned with `mode: "baseline"`. |
 | **Postcondition** | Nothing is changed; the seller decides the asking price. |
 
 #### UC4 — Publish listing
@@ -525,18 +525,18 @@ The handler depends only on the interface (port). The AI implementation can be s
 flowchart LR
     E["Endpoint<br/>no logic"] --> H["SuggestPrice Handler<br/>asks for a suggestion"]
     H --> I["IPriceSuggester<br/>interface · port"]
-    I --> ML["MlNetPriceSuggester<br/>price-model.zip from Train"]
-    I --> F["FakePriceSuggester<br/>deterministic, for tests"]
-    H -. "model unavailable" .-> B["Non-AI fallback<br/>average price per category"]
+    I --> ML["MlNetPriceSuggester<br/>Models/price-model.zip"]
+    I --> S["StubPriceSuggester<br/>tests only"]
+    H -. "model unavailable or invalid" .-> B["Deterministic baseline<br/>sold/active comparables or condition/age formula"]
 ```
 
-The implementation is selected from `appsettings.json`:
+The artifact paths are configured in `appsettings.json`:
 
 ```json
 {
-  "Ai": {
-    "Provider": "MlNet",
-    "ModelPath": "models/price-model.zip"
+  "PriceModel": {
+    "ModelPath": "Models/price-model.zip",
+    "MetadataPath": "Models/price-model.metrics.json"
   }
 }
 ```
@@ -610,7 +610,7 @@ was added will need a planned schema migration or a fresh database before it can
 | `POST` | `/api/v1/reservations/{id}/cancel` | CancelReservation | 200 | Planned |
 | `POST` | `/api/v1/listings/{id}/confirm-sale` | ConfirmSale | 200 | Implemented |
 | `GET` | `/api/v1/members/{id}/reservations` | GetMyReservations | 200 | Planned |
-| `POST` | `/api/v1/listings/price-suggestion` | SuggestPrice (baseline) | 200 | Implemented |
+| `POST` | `/api/v1/listings/price-suggestion` | SuggestPrice (ML.NET + baseline fallback) | 200 | Implemented |
 
 `pageSize` is capped at 100; values below 1 fall back to the default of 20.
 
@@ -637,91 +637,123 @@ POST /api/v1/listings/price-suggestion
 }
 ```
 
-**Response (baseline while the ML model is unavailable)**
+**Response (ML.NET model)**
 
 ```json
 {
-  "suggestedPrice": 1463.00,
-  "min": 1243.55,
-  "max": 1682.45,
-  "rmse": 219.45,
-  "mode": "baseline",
+  "suggestedPrice": 2023.35,
+  "min": 1961.80,
+  "max": 2084.90,
+  "rmse": 61.55,
+  "mode": "model",
   "sampleSize": 0
 }
 ```
+
+`sampleSize` is the number of local sold listings for the requested category. It is `0` in the
+example because the demo database has no sold laptops; the model still answers from its training
+data. If `price-model.zip` is missing or invalid, the endpoint returns the deterministic baseline
+with `mode: "baseline"`.
 
 ---
 
 ## 9. AI Module — SuggestPrice
 
-> **Status:** the `SuggestPrice` endpoint and both frontend widgets (React and the legacy plain HTML page) are implemented with a deterministic **baseline** (`mode: "baseline"`). The ML.NET model and the Train/Evaluate tools are still planned; the contract below is already stable.
+> **Status:** implemented with ML.NET `FastTree`. The committed artifact was trained on **SYNTHETIC** data so the team can demo the flow before enough real sales exist. Retrain on real `Listing` rows with `Status = Sold` when available. If the artifact is missing or invalid, the endpoint gracefully returns the deterministic baseline.
 
 ### 9.1 Model
 
 | Item | Decision |
 |------|----------|
 | Task | Regression |
-| Trainer | `FastTree` (`Microsoft.ML.FastTree`) |
-| Features | Category (one-hot), Condition (one-hot), AgeInMonths, OriginalPrice |
+| Trainer | `FastTree` (`Microsoft.ML.FastTree`), 20 leaves, 100 trees |
+| Features | Category (one-hot), Condition (one-hot), AgeInMonths, ListPrice |
 | Label | SoldPrice |
 | Output | Suggested price, with range = suggestion ± RMSE measured on the test set |
-| Artifact | `price-model.zip`, produced by the Train tool and loaded at API startup |
+| Artifact | `src/CampusMarket.Api/Models/price-model.zip` and `price-model.metrics.json`, loaded at API startup |
 
 ### 9.2 ML pipeline
 
 ```mermaid
 flowchart LR
-    G["Synthetic data generator"] --> CSV[("synthetic-sales.csv")]
+    CSV[("SYNTHETIC<br/>data/synthetic-sales.csv")] --> TR["Train tool<br/>FastTree regression"]
     DB[("SQLite<br/>Listings with Status = Sold")] -- "export" --> CSV2[("real-sales.csv")]
-    CSV --> TR["Train tool<br/>FastTree regression"]
     CSV2 --> TR
     TR --> M["price-model.zip"]
-    M --> EV["Evaluate tool<br/>MAE · R² · RMSE vs baseline"]
-    M --> API["API<br/>MlNetPriceSuggester"]
+    TR --> METRICS["price-model.metrics.json<br/>MAE · R² · RMSE vs baseline"]
+    M --> API["API startup<br/>MlNetPriceSuggester"]
+```
+
+The **Train** tool performs the 80/20 split, trains the model, evaluates it against the baseline and writes both artifacts:
+
+```bash
+dotnet run --project tools/CampusMarket.ModelTrainer -- \
+  --data data/synthetic-sales.csv \
+  --output src/CampusMarket.Api/Models
+```
+
+The default arguments already point to the synthetic CSV and the API model folder, so the short form also works:
+
+```bash
+dotnet run --project tools/CampusMarket.ModelTrainer
 ```
 
 ### 9.3 Data
 
 | Phase | Source |
 |-------|--------|
-| Phase 1 | Synthetic dataset of about 1,000 rows, **clearly labelled SYNTHETIC** in the file name and in this README |
-| Phase 2 | Real sales exported from `Listing` rows with `Status = Sold` |
+| Phase 1 | **SYNTHETIC** dataset: `data/synthetic-sales.csv`, 1,500 generated rows. It is deliberately noisy and is not real market data. |
+| Phase 2 | Real sales exported from `Listing` rows with `Status = Sold` and a non-null `SoldPrice`. |
+
+Export real sales from the SQLite database and retrain:
+
+```bash
+sqlite3 src/CampusMarket.Api/campusmarket.db -header -csv \
+  "SELECT Category, Condition, AgeInMonths, OriginalPrice AS ListPrice, SoldPrice
+     FROM Listings
+    WHERE Status = 'Sold' AND SoldPrice IS NOT NULL;" \
+  > data/real-sales.csv
+
+dotnet run --project tools/CampusMarket.ModelTrainer -- --data data/real-sales.csv
+```
 
 ### 9.4 Evaluation
 
-The **Evaluate** tool uses an 80/20 train/test split. It reports MAE, R² and RMSE for:
+The Train tool uses an 80/20 train/test split (seed 42) and reports MAE, R² and RMSE for:
 
 - the model;
-- the baseline, which is the average sold price per category, adjusted for the requested condition.
+- the baseline: the average sold price per category learned from the **training** split.
 
-| Metric | Model | Baseline |
-|--------|-------|----------|
-| MAE | _TBD_ | _TBD_ |
-| R² | _TBD_ | _TBD_ |
-| RMSE | _TBD_ | _TBD_ |
+Current synthetic-data results:
 
-If the model does not outperform the baseline, this is reported as a result rather than hidden.
+| Metric | Model | Baseline (category average) |
+|--------|-------|-----------------------------|
+| MAE | 23.72 | 183.81 |
+| R² | 0.9739 | 0.3138 |
+| RMSE | 61.55 | 315.69 |
+
+The model beats the baseline on this synthetic set. These numbers are **not** evidence of real-world
+accuracy: the synthetic generator and the model share the same features, so the result mainly proves
+that the training/evaluation pipeline works. The tool prints `Model beats baseline: NO` and exits
+with code `2` when the model loses, so the result is never hidden.
 
 ### 9.5 Design principles
 
 - **Advisory only.** The suggestion is never applied automatically. All business rules stay in the domain, independent of AI.
-- **Deterministic fake.** `FakePriceSuggester` uses a fixed formula, so no test depends on a trained model:
-  ```
-  OriginalPrice × conditionFactor × (1 − 0.01 × AgeInMonths)
-  ```
-- **Condition-sensitive baseline.** Comparable sold or asking prices are adjusted by a condition multiplier
+- **Model integration.** `MlNetPriceSuggester` loads the artifact once at API startup. `SuggestPriceHandler` asks it first and falls back to the deterministic baseline when it is unavailable.
+- **Condition-sensitive baseline.** If the model is missing, comparable sold or asking prices are adjusted by a condition multiplier
   (`New` 1.15, `Good` 1.00, `Worn` 0.70) before averaging. Changing the condition therefore changes the
-  suggestion even when the category already has comparables; without comparables, the fallback formula above applies.
-- **Evaluation is not a unit test.** Model quality depends on data, so it is measured by the Evaluate tool, not asserted in xUnit.
-- **Graceful degradation.** If the model file is missing, the endpoint returns the baseline with `mode: "baseline"`.
+  suggestion even when the category already has comparables; without comparables, the fallback formula applies.
+- **Evaluation is not a unit test.** Model quality depends on data, so it is measured by the Train tool, not asserted in xUnit.
+- **Graceful degradation.** If the model file is missing, invalid, or cannot be loaded, the endpoint returns the baseline with `mode: "baseline"`.
 
 ### 9.6 Known pitfalls
 
 | Pitfall | Mitigation |
 |---------|------------|
-| **Cold start**: a category with no sales | Fall back to the category baseline or the global average |
-| **Synthetic data circularity**: the model learns the generator's own formula | Report synthetic results separately; retrain on real sales |
-| **Overfitting** on a small dataset | Limit the number of trees and leaves; compare train and test error |
+| **Cold start**: a category with no local sales | The model can still answer from its training data; `sampleSize` reports `0`. If the artifact is absent, use the category/global baseline. |
+| **Synthetic data circularity**: the model learns the generator's own formula | Label it SYNTHETIC, keep results separate, and retrain on real sales before making claims. |
+| **Overfitting** on a small dataset | Limit trees/leaves and compare train and test error in the Train tool output. |
 
 ---
 
@@ -732,7 +764,7 @@ If the model does not outperform the baseline, this is reported as a result rath
 | **Unit** | Domain rules R1–R7; handlers with hand-written fake repositories; 48h expiry; validation and response mapping; in-memory R8 transition | xUnit, hand-written fakes, `FixedTimeProvider` |
 | **Integration** | Real SQLite through `WebApplicationFactory`: HTTP CRUD persistence, duplicate email, reservation flow, and **R8 concurrency** (two parallel reservations → exactly one `201` and one `409`) | xUnit, `WebApplicationFactory` |
 | **API** | Every implemented endpoint: happy path and main error cases | Postman collections |
-| **AI** | Baseline endpoint implemented; the ML.NET model is planned and will be tested with a deterministic fake, model quality by the Evaluate tool | xUnit, Evaluate tool |
+| **AI** | ML.NET endpoint contract, model-loaded path, missing/invalid model fallback and baseline behaviour; model quality by the Train tool | xUnit, Train tool |
 
 **Unit tests and coverage.** Run `dotnet test tests/CampusMarket.UnitTests/CampusMarket.UnitTests.csproj` to execute the suite.
 Add `/p:CollectCoverage=true` to that command to collect line and branch coverage in `tests/CampusMarket.UnitTests/TestResults/coverage/coverage.cobertura.xml`.
@@ -783,10 +815,10 @@ gantt
 | W4 | ML.NET compatibility check on `net11.0` | Mario |
 | W5 | CreateMember | Ioana |
 | W5 | CreateListing, PublishListing | Alexia |
-| W5–W6 | Synthetic dataset, baseline | Mario |
+| W5–W6 | Synthetic dataset, FastTree model, baseline fallback | Mario |
 | W6 | GetListings, GetListingById | Alexia |
 | W7 | ReserveListing, CancelReservation, GetMyReservations | Ioana |
-| W7–W8 | Train and Evaluate tools | Mario |
+| W7–W8 | Train tool, evaluation and real-sales retraining docs | Mario |
 | W8 | **Hard rule:** concurrency token, 409 mapping, concurrency test | Laura |
 | W9 | ConfirmSale | Alexia |
 | W9 | Lazy reservation expiry | Ioana |
@@ -820,7 +852,7 @@ gantt
 | Reservation duration | 48 hours |
 | Maximum active reservations per buyer | 3 |
 | Categories | Textbooks, ProblemSets, Laptops, LabEquipment, Other |
-| ML.NET on `net11.0` | To be verified in W3 |
+| ML.NET on `net11.0` | Verified with `Microsoft.ML` 6.0.0 and `Microsoft.ML.FastTree` 6.0.0 |
 | Member account authentication | ASP.NET Core Identity with email confirmation and HttpOnly cookie sessions; listing routes retain their existing `memberId` contract |
 
 ---
@@ -835,3 +867,4 @@ gantt
 4. **Run the frontend.** The frontend is plain HTML/CSS/JavaScript with no build step. From the repository root, run `python3 -m http.server 5500 --directory frontend` and open `http://localhost:5500/`. The API must be running on `http://localhost:5080`; `http://localhost:5500` is already in `Cors:AllowedOrigins`. The price suggestion page is `http://localhost:5500/price-suggestion.html`.
 5. **Run the React app.** In `frontend-react`, run `npm install` once and then `npm run dev`; open `http://localhost:5173`. The React app includes member registration and sign-in screens, the seller screens and the price guide at `/#/price-suggestion`.
 6. **Configure email locally.** Create a Brevo API key and verify the sender address in Brevo. Set `AuthEmail:ApiKey` and `AuthEmail:SenderEmail` in .NET User Secrets; never put the API key in source control or the React app. Registration and password reset return `503` until the API key and verified sender are configured. For reliable delivery, use a sender on a domain you own and authenticate that domain with Brevo.
+7. **Retrain the price model (optional).** The repository already contains a model trained on synthetic data. To regenerate it, run `dotnet run --project tools/CampusMarket.ModelTrainer`; this writes `src/CampusMarket.Api/Models/price-model.zip` and `price-model.metrics.json`. The API loads the model at startup, and falls back to the baseline if the files are missing. See [9. AI Module — SuggestPrice](#9-ai-module--suggestprice) for the real-sales export and evaluation.

@@ -42,3 +42,6 @@ src/CampusMarket.Api/campusmarket.db-shm
 src/CampusMarket.Api/campusmarket.db-wal
 src/CampusMarket.Api/campusmarket-demo.db-shm
 src/CampusMarket.Api/campusmarket-demo.db-wal
+
+# Real-sales export generated from a local database
+data/real-sales.csv

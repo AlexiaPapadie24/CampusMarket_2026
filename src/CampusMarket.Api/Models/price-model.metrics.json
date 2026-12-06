@@ -1,0 +1,14 @@
+{
+  "TrainedAtUtc": "2026-12-06T11:32:36.1155807\u002B00:00",
+  "DataSource": "synthetic-sales.csv",
+  "Synthetic": true,
+  "TrainingRows": 1207,
+  "TestRows": 293,
+  "Mae": 23.7162,
+  "Rmse": 61.5531,
+  "RSquared": 0.9739,
+  "BaselineMae": 183.8093,
+  "BaselineRmse": 315.6898,
+  "BaselineRSquared": 0.3138,
+  "BeatsBaseline": true
+}

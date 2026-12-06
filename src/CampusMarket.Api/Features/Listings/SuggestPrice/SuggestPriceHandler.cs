@@ -6,21 +6,26 @@ using CampusMarket.Api.Domain.Listings;
 namespace CampusMarket.Api.Features.Listings.SuggestPrice;
 
 /// <summary>
-/// Baseline implementation of the price suggester. It uses sold prices for the category when
-/// available, then active asking prices, and finally a deterministic fallback based on the
-/// original price, condition and age. Comparable prices are adjusted to the requested condition,
-/// so changing the condition always changes the suggestion. The ML.NET model can replace this
-/// handler later without changing the HTTP contract.
+/// Price suggester. It first asks the ML.NET model loaded at startup. When the model is not
+/// available, it falls back to sold prices for the category, then active asking prices, and finally
+/// a deterministic formula based on the original price, condition and age. Comparable prices are
+/// adjusted to the requested condition, so changing the condition always changes the suggestion.
 /// </summary>
 public sealed class SuggestPriceHandler : IQueryHandler<SuggestPriceQuery, SuggestPriceResponse>
 {
     private const decimal DefaultErrorRatio = 0.15m;
     private const decimal MaxPrice = 1_000_000m;
+    private const string ModelMode = "model";
     private const string BaselineMode = "baseline";
 
     private readonly IListingRepository _listings;
+    private readonly IPriceSuggester _priceSuggester;
 
-    public SuggestPriceHandler(IListingRepository listings) => _listings = listings;
+    public SuggestPriceHandler(IListingRepository listings, IPriceSuggester priceSuggester)
+    {
+        _listings = listings;
+        _priceSuggester = priceSuggester;
+    }
 
     public async Task<Result<SuggestPriceResponse>> HandleAsync(
         SuggestPriceQuery query,
@@ -29,6 +34,26 @@ public sealed class SuggestPriceHandler : IQueryHandler<SuggestPriceQuery, Sugge
         var errors = Validate(query);
         if (errors.Count > 0)
             return Result<SuggestPriceResponse>.Failure(Error.Validation(string.Join(" ", errors)));
+
+        var modelSuggestion = _priceSuggester.Suggest(
+            query.Category,
+            query.Condition,
+            query.AgeInMonths,
+            query.OriginalPrice);
+
+        if (modelSuggestion is not null)
+        {
+            var modelPrice = Round(Math.Clamp(modelSuggestion.SuggestedPrice, 0m, MaxPrice));
+            var modelRmse = Round(Math.Clamp(modelSuggestion.Rmse, 1m, MaxPrice));
+
+            return Result<SuggestPriceResponse>.Success(new SuggestPriceResponse(
+                modelPrice,
+                Round(Math.Max(0m, modelPrice - modelRmse)),
+                Round(Math.Min(MaxPrice, modelPrice + modelRmse)),
+                modelRmse,
+                ModelMode,
+                0));
+        }
 
         var all = await _listings.GetAllAsync(cancellationToken);
 
