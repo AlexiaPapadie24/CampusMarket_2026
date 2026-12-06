@@ -87,7 +87,9 @@ public sealed class ListingsFrontendIntegrationTests
     }
 
     [Theory]
-    [InlineData("http://localhost:5500", true)]
+    [InlineData("http://localhost:5173", true)]
+    [InlineData("http://127.0.0.1:5173", true)]
+    [InlineData("http://localhost:5500", false)]
     [InlineData("http://evil.example.com", false)]
     public async Task Given_Origin_When_SendingCorsPreflight_Then_OnlyConfiguredOriginsAreAllowed(string origin, bool allowed)
     {

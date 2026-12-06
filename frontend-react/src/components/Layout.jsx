@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
-import { getMembers } from "../api.js";
+import { getMembers, getMessageConversations } from "../api.js";
 
 export default function Layout() {
     const { member, loading, authError, signOut } = useAuth();
     const [members, setMembers] = useState([]);
     const [directoryError, setDirectoryError] = useState("");
     const [signOutError, setSignOutError] = useState("");
+    const [messageConversations, setMessageConversations] = useState([]);
+    const [messageError, setMessageError] = useState("");
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -22,6 +24,33 @@ export default function Layout() {
         return () => { active = false; };
     }, []);
 
+    const refreshMessageConversations = useCallback(async () => {
+        if (!member?.id) {
+            setMessageConversations([]);
+            setMessageError("");
+            return;
+        }
+
+        try {
+            setMessageConversations(await getMessageConversations());
+            setMessageError("");
+        } catch (error) {
+            setMessageError(error.message);
+        }
+    }, [member?.id]);
+
+    useEffect(() => {
+        if (!member?.id) {
+            setMessageConversations([]);
+            setMessageError("");
+            return;
+        }
+
+        void refreshMessageConversations();
+        const timer = setInterval(() => void refreshMessageConversations(), 4000);
+        return () => clearInterval(timer);
+    }, [member?.id, refreshMessageConversations]);
+
     async function handleSignOut() {
         setSignOutError("");
         try {
@@ -31,6 +60,11 @@ export default function Layout() {
             setSignOutError(error.message);
         }
     }
+
+    const unreadMessageCount = messageConversations.reduce(
+        (total, conversation) => total + conversation.unreadCount,
+        0
+    );
 
     return (
         <>
@@ -57,6 +91,16 @@ export default function Layout() {
                 <nav className="tabs" aria-label="Screens">
                     <NavLink to="/board" className="tab">The board</NavLink>
                     <NavLink to="/stall" className="tab">My stall</NavLink>
+                    {member && (
+                        <NavLink to="/messages" className="tab">
+                            Messages
+                            {unreadMessageCount > 0 && (
+                                <span className="message-badge" aria-label={`${unreadMessageCount} unread messages`}>
+                                    {unreadMessageCount}
+                                </span>
+                            )}
+                        </NavLink>
+                    )}
                     <NavLink to="/price-suggestion" className="tab">Price guide</NavLink>
                     <NavLink to="/reservations" className="tab">My reservations</NavLink>
                     <NavLink to="/flyer" className="tab">Make a flyer</NavLink>
@@ -67,8 +111,15 @@ export default function Layout() {
                 <div className="view">
                     {authError && <p className="notice-error" role="alert">Authentication status could not be loaded: {authError}</p>}
                     {directoryError && <p className="notice-error" role="alert">Seller names could not be loaded: {directoryError}</p>}
+                    {messageError && <p className="notice-error" role="alert">Messages could not be loaded: {messageError}</p>}
                     {signOutError && <p className="notice-error" role="alert">{signOutError}</p>}
-                    <Outlet context={{ memberId: member?.id || "", member, members }} />
+                    <Outlet context={{
+                        memberId: member?.id || "",
+                        member,
+                        members,
+                        messageConversations,
+                        refreshMessageConversations
+                    }} />
                 </div>
             </main>
         </>

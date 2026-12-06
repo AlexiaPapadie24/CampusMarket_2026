@@ -57,4 +57,37 @@ public sealed class MessageTests
             ErrorType.Validation,
             "Message.SelfChat");
     }
+
+    [Fact]
+    public void Create_WithEmptyListingId_FailsValidation()
+        => ResultAssert.Failed(
+            Message.Create(Guid.Empty, Guid.NewGuid(), Guid.NewGuid(), "Test", Now),
+            ErrorType.Validation,
+            "Message.ListingRequired");
+
+    [Fact]
+    public void Create_WithEmptySenderId_FailsValidation()
+        => ResultAssert.Failed(
+            Message.Create(Guid.NewGuid(), Guid.Empty, Guid.NewGuid(), "Test", Now),
+            ErrorType.Validation,
+            "Message.SenderRequired");
+
+    [Fact]
+    public void Create_WithEmptyRecipientId_FailsValidation()
+        => ResultAssert.Failed(
+            Message.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.Empty, "Test", Now),
+            ErrorType.Validation,
+            "Message.RecipientRequired");
+
+    [Fact]
+    public void MarkAsRead_WhenCalledMoreThanOnce_PreservesFirstReadTime()
+    {
+        var message = Message.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Test", Now).Value;
+        var firstReadAt = Now.AddMinutes(1);
+
+        message.MarkAsRead(firstReadAt);
+        message.MarkAsRead(Now.AddMinutes(2));
+
+        Assert.Equal(firstReadAt, message.ReadAt);
+    }
 }

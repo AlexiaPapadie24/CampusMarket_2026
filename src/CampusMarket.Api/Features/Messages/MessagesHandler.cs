@@ -31,6 +31,7 @@ public sealed class MessagesHandler
 
     public async Task<Result<MessageResponse>> SendAsync(
         Guid listingId,
+        Guid senderId,
         SendMessageRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -40,11 +41,11 @@ public sealed class MessagesHandler
 
         var listing = listingResult.Value;
 
-        var senderResult = await _members.GetByIdAsync(request.SenderId, cancellationToken);
+        var senderResult = await _members.GetByIdAsync(senderId, cancellationToken);
         if (!senderResult.IsSuccess)
-            return Result<MessageResponse>.Failure(Error.NotFound("Sender member was not found.", "Message.SenderNotFound"));
+            return Result<MessageResponse>.Failure(Error.NotFound("Message.SenderNotFound", "Sender member was not found."));
 
-        var recipientId = request.SenderId == listing.SellerId
+        var recipientId = senderId == listing.SellerId
             ? request.RecipientId ?? Guid.Empty
             : listing.SellerId;
 
@@ -53,15 +54,17 @@ public sealed class MessagesHandler
 
         var recipientResult = await _members.GetByIdAsync(recipientId, cancellationToken);
         if (!recipientResult.IsSuccess)
-            return Result<MessageResponse>.Failure(Error.NotFound("Recipient member was not found.", "Message.RecipientNotFound"));
+            return Result<MessageResponse>.Failure(Error.NotFound("Message.RecipientNotFound", "Recipient member was not found."));
 
-        var created = Message.Create(listingId, request.SenderId, recipientId, request.Body, _clock.GetUtcNow());
+        var created = Message.Create(listingId, senderId, recipientId, request.Body, _clock.GetUtcNow());
         if (!created.IsSuccess)
             return Result<MessageResponse>.Failure(created.Error!);
 
         var msg = created.Value;
         await _messages.AddAsync(msg, cancellationToken);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        var saveResult = await _unitOfWork.SaveChangesAsync(cancellationToken);
+        if (!saveResult.IsSuccess)
+            return Result<MessageResponse>.Failure(saveResult.Error!);
 
         return Result<MessageResponse>.Success(ToResponse(msg));
     }
@@ -85,6 +88,88 @@ public sealed class MessagesHandler
             .ToList();
 
         return Result<IReadOnlyList<MessageResponse>>.Success(visible);
+    }
+
+    public async Task<Result<IReadOnlyList<MessageConversationResponse>>> GetConversationsAsync(
+        Guid memberId,
+        CancellationToken cancellationToken = default)
+    {
+        if (memberId == Guid.Empty)
+        {
+            return Result<IReadOnlyList<MessageConversationResponse>>.Failure(
+                Error.Validation("Sign in to view messages.", "Message.MemberRequired"));
+        }
+
+        var messages = await _messages.GetByMemberIdAsync(memberId, cancellationToken);
+        var conversations = new List<MessageConversationResponse>();
+
+        var groups = messages.GroupBy(message => new
+        {
+            message.ListingId,
+            OtherMemberId = message.SenderId == memberId ? message.RecipientId : message.SenderId
+        });
+
+        foreach (var group in groups)
+        {
+            var listingResult = await _listings.GetByIdAsync(group.Key.ListingId, cancellationToken);
+            if (!listingResult.IsSuccess)
+                return Result<IReadOnlyList<MessageConversationResponse>>.Failure(listingResult.Error!);
+
+            var memberResult = await _members.GetByIdAsync(group.Key.OtherMemberId, cancellationToken);
+            if (!memberResult.IsSuccess)
+                return Result<IReadOnlyList<MessageConversationResponse>>.Failure(memberResult.Error!);
+
+            var latestMessage = group.MaxBy(message => message.SentAt)!;
+            conversations.Add(new MessageConversationResponse(
+                group.Key.ListingId,
+                listingResult.Value.Title,
+                listingResult.Value.SellerId,
+                group.Key.OtherMemberId,
+                memberResult.Value.Name,
+                latestMessage.Body,
+                latestMessage.SentAt,
+                group.Count(message => message.RecipientId == memberId && message.ReadAt is null)));
+        }
+
+        return Result<IReadOnlyList<MessageConversationResponse>>.Success(
+            conversations.OrderByDescending(conversation => conversation.LastMessageAt).ToList());
+    }
+
+    public async Task<Result> MarkConversationReadAsync(
+        Guid listingId,
+        Guid memberId,
+        Guid otherMemberId,
+        CancellationToken cancellationToken = default)
+    {
+        if (memberId == Guid.Empty || otherMemberId == Guid.Empty || memberId == otherMemberId)
+        {
+            return Result.Failure(
+                Error.Validation("A valid conversation participant is required.", "Message.ConversationParticipantRequired"));
+        }
+
+        var listingResult = await _listings.GetByIdAsync(listingId, cancellationToken);
+        if (!listingResult.IsSuccess)
+            return Result.Failure(listingResult.Error!);
+
+        var messages = await _messages.GetByListingIdAsync(listingId, cancellationToken);
+        var conversationExists = messages.Any(message =>
+            (message.SenderId == memberId && message.RecipientId == otherMemberId) ||
+            (message.SenderId == otherMemberId && message.RecipientId == memberId));
+
+        if (!conversationExists)
+        {
+            return Result.Failure(
+                Error.NotFound("Message.ConversationNotFound", "The conversation could not be found."));
+        }
+
+        await _messages.MarkConversationReadAsync(
+            listingId,
+            memberId,
+            otherMemberId,
+            _clock.GetUtcNow(),
+            cancellationToken);
+
+        return await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     private static MessageResponse ToResponse(Message m)

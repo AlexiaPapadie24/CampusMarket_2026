@@ -15,6 +15,7 @@ public class Message
     public Guid RecipientId { get; private set; }
     public string Body { get; private set; } = string.Empty;
     public DateTimeOffset SentAt { get; private set; }
+    public DateTimeOffset? ReadAt { get; private set; }
 
     private Message() { } // EF Core
 
@@ -49,5 +50,10 @@ public class Message
             Body = trimmed,
             SentAt = sentAt
         });
+    }
+
+    public void MarkAsRead(DateTimeOffset readAt)
+    {
+        ReadAt ??= readAt;
     }
 }

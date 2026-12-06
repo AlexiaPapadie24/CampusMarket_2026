@@ -2,6 +2,7 @@
 // The API returns errors as { code, message }; we turn them into an Error with a readable message.
 // The Error also carries status, code and apiMessage so the screens can show friendly texts.
 const API_URL = "http://localhost:5080/api/v1";
+const API_UNREACHABLE_MESSAGE = "The API could not be reached. Check that it is running at http://localhost:5080.";
 
 const HTTP_ERROR_MESSAGES = {
     400: "Some of the information is invalid.",
@@ -23,10 +24,13 @@ function fail(message, status, code, apiMessage) {
 
 async function request(method, path, body) {
     const isAuthRequest = path.startsWith("/auth/");
+    const isMessageRequest = path.includes("/messages");
+    const usesSession = isAuthRequest || isMessageRequest;
+    const needsAntiforgery = isAuthRequest || (isMessageRequest && !["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase()));
     const options = { method, headers: {} };
-    if (isAuthRequest) options.credentials = "include";
+    if (usesSession) options.credentials = "include";
 
-    if (isAuthRequest && !["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase())) {
+    if (needsAntiforgery && !["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase())) {
         let csrfResponse;
         try {
             csrfResponse = await fetch(API_URL + "/auth/csrf", {
@@ -35,7 +39,7 @@ async function request(method, path, body) {
                 cache: "no-store"
             });
         } catch {
-            throw new Error("The API could not be reached. Check that it is running at http://localhost:5080.");
+            throw new Error(API_UNREACHABLE_MESSAGE);
         }
 
         if (!csrfResponse.ok) {
@@ -54,7 +58,7 @@ async function request(method, path, body) {
     try {
         response = await fetch(API_URL + path, options);
     } catch {
-        throw fail("The API could not be reached. Check that it is running at http://localhost:5080.", 0, "Network.Unreachable");
+        throw fail(API_UNREACHABLE_MESSAGE, 0, "Network.Unreachable");
     }
     if (response.status === 204) return null;
     const data = await response.json().catch(() => null);
@@ -106,7 +110,11 @@ export const cancelReservation = (reservationId, buyerId) =>
     request("POST", "/reservations/" + reservationId + "/cancel", { buyerId });
 
 // ---------- Messages (Buyer-Seller Chat) ----------
-export const getListingMessages = (listingId, memberId) =>
-    request("GET", "/listings/" + listingId + "/messages?memberId=" + encodeURIComponent(memberId));
+export const getListingMessages = (listingId) =>
+    request("GET", "/listings/" + listingId + "/messages");
 export const sendListingMessage = (listingId, payload) =>
     request("POST", "/listings/" + listingId + "/messages", payload);
+export const getMessageConversations = () =>
+    request("GET", "/messages/conversations");
+export const markConversationRead = (listingId, otherMemberId) =>
+    request("POST", "/messages/conversations/" + listingId + "/" + otherMemberId + "/read");

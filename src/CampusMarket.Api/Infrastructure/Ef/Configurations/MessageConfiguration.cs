@@ -17,6 +17,8 @@ internal sealed class MessageConfiguration : IEntityTypeConfiguration<Message>
             .IsRequired()
             .HasMaxLength(Message.MaxLength);
 
+        builder.Property(m => m.ReadAt);
+
         builder.HasIndex(m => m.ListingId);
         builder.HasIndex(m => m.SenderId);
         builder.HasIndex(m => m.RecipientId);

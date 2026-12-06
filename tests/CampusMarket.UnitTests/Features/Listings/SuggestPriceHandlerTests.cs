@@ -10,6 +10,7 @@ namespace CampusMarket.UnitTests.Features.Listings;
 
 public class SuggestPriceHandlerTests
 {
+    private static readonly DateTimeOffset Now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
     private readonly InMemoryListingRepository _listings = new();
 
     private SuggestPriceHandler Handler(PriceSuggestion? suggestion = null)
@@ -45,7 +46,7 @@ public class SuggestPriceHandlerTests
     {
         var listing = ListingWithPrice(soldPrice, category);
         listing.Publish();
-        var reservation = listing.Reserve(Guid.NewGuid(), DateTimeOffset.UtcNow).Value;
+        var reservation = listing.Reserve(Guid.NewGuid(), Now).Value;
         listing.MarkSold(reservation, Money.Create(soldPrice).Value);
         return listing;
     }
