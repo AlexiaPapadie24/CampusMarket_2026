@@ -242,6 +242,48 @@ a.flyer { color: inherit; text-decoration: none; display: block; }
 .sold-banner { font-family: var(--display); font-weight: 900; font-size: 2rem; text-transform: uppercase; color: var(--paper); background: var(--ink); padding: 4px 12px; transform: rotate(-3deg); align-self: flex-start; }
 @media (max-width: 640px) { .details { grid-template-columns: 1fr; } .details .sheet-flyer { border-right: 0; border-bottom: 3px solid var(--c); min-height: 0; } }
 
+/* ---------- Phone layout: board, details, my stall, make a flyer (T4 / T5) ---------- */
+
+@media (max-width: 640px) {
+    /* The board: smaller titles, discount stamp moved to the top corner so it never covers the price */
+    .flyer h3 { font-size: 1.2rem; margin: 8px 0 6px; }
+    .flyer .cat { font-size: .8rem; margin-right: 46px; }
+    .offstamp { top: 10px; bottom: auto; right: 6px; width: 44px; height: 44px; font-size: .72rem; }
+    .offstamp small { display: none; }
+    .flyer { transform: rotate(calc(var(--tilt, 0deg) * .5)); }
+    .board.intro .flyer { animation-name: pinInPhone; } /* no extra tilt or zoom, so the page never scrolls sideways */
+    .filterbar { gap: 12px; margin-bottom: 22px; }
+    .prices { width: 100%; }
+    .prices label { flex: 1; }
+    .prices input { width: 100%; }
+    .pager { gap: 8px; flex-wrap: wrap; }
+
+    /* Details */
+    .sheet-flyer { padding: 26px 18px 0; }
+    .sheet-flyer .tear { margin: auto -18px 0; }
+    .sheet-flyer .big-price { font-size: 2.4rem; }
+    .sheet-facts { padding: 22px 18px; }
+    .saving { font-size: 1.5rem; }
+
+    /* My stall: empty columns take only the space they need; bigger touch targets */
+    .lane { min-height: 0; }
+    .stall-head { align-items: flex-start; }
+    .btn-small { min-height: 38px; padding: 6px 12px; }
+    .sale input { width: 100%; }
+    .sale label { flex: 1; }
+
+    /* Make a flyer: the live preview stays flyer-sized */
+    .maker-form { padding: 20px 16px; }
+    .maker-form h2 { font-size: 2rem; }
+    .maker-preview { max-width: 300px; margin: 0 auto; }
+}
+
+@keyframes pinInPhone { from { opacity: .35; transform: translateY(-20px); } }
+
+@media (max-width: 359px) {
+    .board { grid-template-columns: 1fr; }
+}
+
 /* ---------- Reservations (T7) ---------- */
 .res-list { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); margin-top: 1rem; }
 .res-card { position: relative; background: #fffef8; border: 2px solid var(--ink); padding: 1rem 1rem 1.1rem; box-shadow: 3px 3px 0 var(--ink); transform: rotate(var(--tilt, 0deg)); }
