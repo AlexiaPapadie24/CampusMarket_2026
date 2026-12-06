@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "7d2f4a10-3b6e-4c8a-9f1d-5e2b8c7a6d31",
     "name": "CampusMarket - Listings",
-    "description": "CreateListing, GetListingById, GetListings and ConfirmSale slices. Run each folder top to bottom (or the whole collection with the Collection Runner).",
+    "description": "CreateListing, GetListingById, GetListings (filters, search, sort), UnpublishListing and ConfirmSale slices. Run each folder top to bottom (or the whole collection with the Collection Runner).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -646,6 +646,49 @@
           ]
         },
         {
+          "name": "Get Listings - Search By Title (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/listings?search=POSTMAN%20TEXT&pageSize=1000"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "const items = pm.response.json().items;",
+                  "pm.test(\"Every title contains the search, case ignored\", function () { items.forEach(i => pm.expect(i.title.toLowerCase()).to.include(\"postman text\")); });",
+                  "pm.test(\"Textbook is found, laptop is not\", function () { const ids = items.map(i => i.id); pm.expect(ids).to.include(pm.collectionVariables.get(\"textbookId\")); pm.expect(ids).to.not.include(pm.collectionVariables.get(\"laptopId\")); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Listings - Sort By Price Descending (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/listings?sort=price-desc&pageSize=1000"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "const prices = pm.response.json().items.map(i => i.askingPrice);",
+                  "pm.test(\"Prices go from highest to lowest\", function () { for (let i = 1; i < prices.length; i++) pm.expect(prices[i - 1]).to.be.at.least(prices[i]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Get Listings - Unknown Category (400)",
           "request": {
             "method": "GET",
@@ -681,6 +724,246 @@
                   "const items = pm.response.json().items;",
                   "pm.test(\"The draft of this seller is returned\", function () { pm.expect(items.map(i => i.id)).to.include(pm.collectionVariables.get(\"draftId\")); });",
                   "pm.test(\"Draft status is visible\", function () { pm.expect(items.map(i => i.status)).to.include(\"Draft\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Unpublish Listing",
+      "item": [
+        {
+          "name": "Setup - Create Seller",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/members",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Unpublish Seller\",\n  \"email\": \"unpublish-{{$timestamp}}@example.edu\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"unpublishSellerId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - Create Listing",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/listings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sellerId\": \"{{unpublishSellerId}}\",\n  \"title\": \"Postman notes to take down\",\n  \"category\": \"ProblemSets\",\n  \"condition\": \"Good\",\n  \"originalPrice\": 40,\n  \"askingPrice\": 15,\n  \"ageInMonths\": 6\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"unpublishListingId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unpublish Listing - Draft Is Not Active (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/listings/{{unpublishListingId}}/unpublish",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sellerId\": \"{{unpublishSellerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Code is Listing.NotActive\", function () { pm.expect(pm.response.json().code).to.eql(\"Listing.NotActive\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - Publish Listing",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/listings/{{unpublishListingId}}/publish",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sellerId\": \"{{unpublishSellerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unpublish Listing - Not The Owner (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/listings/{{unpublishListingId}}/unpublish",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sellerId\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unpublish Listing - Unknown Listing (404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/listings/00000000-0000-0000-0000-000000000001/unpublish",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sellerId\": \"{{unpublishSellerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unpublish Listing - Happy Path (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/listings/{{unpublishListingId}}/unpublish",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sellerId\": \"{{unpublishSellerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Listing is a draft again\", function () { pm.expect(pm.response.json().status).to.eql(\"Draft\"); });"
                 ]
               }
             }

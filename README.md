@@ -34,7 +34,7 @@
 
 | Member | Responsibility |
 |--------|----------------|
-| **Păpădie Alexia** | Listing slices (CreateListing, PublishListing, GetListings, GetListingById), ConfirmSale, SuggestPrice integration (`IPriceSuggester`, fake, fallback, endpoint) |
+| **Păpădie Alexia** | Listing slices (CreateListing, PublishListing, UnpublishListing, GetListings with search and sort, GetListingById), ConfirmSale, SuggestPrice integration (`IPriceSuggester`, fake, fallback, endpoint) |
 | **Alexa Ioana Ștefania** | Member and Reservation slices (CreateMember, ReserveListing, CancelReservation, GetMyReservations), 48h reservation expiry |
 | **Moșneguțu Laura** | Infrastructure (EF Core, Repository, Unit of Work, `Result<T>`), concurrency rule (R8) with its integration test |
 | **Mario Espejo** | Unit-testing skill, unit tests and coverage (coverlet + ReportGenerator); ML model: synthetic dataset, baseline, Train and Evaluate tools, retraining on real sales |
@@ -136,6 +136,7 @@ classDiagram
         +Money SoldPrice
         +int Version
         +Publish() Result
+        +Unpublish() Result
         +Reserve(buyerId, now) Result
         +CancelReservation(reservation) Result
         +ExpireReservation(reservation, now) Result
@@ -200,6 +201,7 @@ erDiagram
 stateDiagram-v2
     [*] --> Draft : CreateListing
     Draft --> Active : PublishListing
+    Active --> Draft : UnpublishListing (take down)
     Active --> Reserved : ReserveListing
     Reserved --> Active : CancelReservation
     Reserved --> Active : reservation expired after 48h
@@ -238,7 +240,7 @@ Both are `record`s with a private constructor and a static `Create()` that retur
 All entities have a `Guid Id`, private setters and a private parameterless constructor (for EF Core). State changes only through domain methods.
 
 - **Member**: `Create` / `Update` validate the name (required, max 100) and the email.
-- **Listing** (main aggregate): owns a private `_reservations` list exposed as a read-only snapshot. It validates on `CreateDraft` / `Update` (title 3-100 chars, valid category and condition, asking price > 0, original price > 0, age 0-600 months) and exposes the lifecycle methods `Publish`, `Reserve`, `CancelReservation`, `ExpireReservation` and `MarkSold`. `Version` is incremented on every state change (optimistic concurrency token, R8). State transitions are serialised with an internal lock so the in-memory provider also honours R8.
+- **Listing** (main aggregate): owns a private `_reservations` list exposed as a read-only snapshot. It validates on `CreateDraft` / `Update` (title 3-100 chars, valid category and condition, asking price > 0, original price > 0, age 0-600 months) and exposes the lifecycle methods `Publish`, `Unpublish`, `Reserve`, `CancelReservation`, `ExpireReservation` and `MarkSold`. `Version` is incremented on every state change (optimistic concurrency token, R8). State transitions are serialised with an internal lock so the in-memory provider also honours R8.
 - **Reservation**: holds a listing for 48 hours. `Create` is `internal`, so reservations are only created through `Listing.Reserve(buyerId, now)`. `IsActive(now)` implements R6; `Cancel`, `Complete` and `Expire(now)` are `internal` and can only be called by `Listing`, so a reservation can never change state behind its aggregate. `Expire(now)` rejects a clock value before `ExpiresAt`.
 
 **Where each rule is enforced**
@@ -246,6 +248,7 @@ All entities have a `Guid Id`, private setters and a private parameterless const
 | Rule | Enforced in | Response |
 |---|---|---|
 | R1 only a Draft can be published | `Listing.Publish()` | 400 `Listing.NotDraft` |
+| only an Active listing can be taken down | `Listing.Unpublish()` | 400 `Listing.NotActive` |
 | R2 only an Active listing can be reserved | `Listing.Reserve()` | 409 `Listing.NotAvailable` |
 | R3 no reserving your own listing | `Listing.Reserve()` | 400 `Reservation.OwnListing` |
 | R4 a sold listing cannot be reserved | `Listing.Reserve()` | 409 `Listing.Sold` |
@@ -592,11 +595,12 @@ All public routes are versioned under `/api/v1`. The prefix is defined once in
 | `PUT` | `/api/v1/members/{id}` | UpdateMember | 200 | Admin role required |
 | `DELETE` | `/api/v1/members/{id}` | DeleteMember | 204 | Admin role required |
 | `POST` | `/api/v1/listings` | CreateListing | 201 | Implemented |
-| `GET` | `/api/v1/listings?category=&minPrice=&maxPrice=&page=&pageSize=&sellerId=` | GetListings | 200 | Implemented |
+| `GET` | `/api/v1/listings?category=&minPrice=&maxPrice=&search=&sort=&page=&pageSize=&sellerId=` | GetListings | 200 | Implemented (`sort`: `title`, `price`, `price-desc`, `discount`) |
 | `GET` | `/api/v1/listings/{id}` | GetListingById | 200 | Implemented |
 | `PUT` | `/api/v1/listings/{id}` | UpdateListing | 200 | Implemented |
 | `DELETE` | `/api/v1/listings/{id}` | DeleteListing | 204 | Implemented |
 | `POST` | `/api/v1/listings/{id}/publish` | PublishListing | 200 | Implemented |
+| `POST` | `/api/v1/listings/{id}/unpublish` | UnpublishListing | 200 | Implemented (Active → Draft) |
 | `POST` | `/api/v1/listings/{id}/reservations` | ReserveListing | 201 | Implemented |
 
 Auth state-changing requests require a request token from `GET /api/v1/auth/csrf` in the

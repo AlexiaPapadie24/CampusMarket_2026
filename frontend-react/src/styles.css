@@ -66,6 +66,9 @@ main { padding: 0 clamp(16px, 4vw, 48px) 80px; }
 .prices label { display: flex; flex-direction: column; font-size: .8rem; font-weight: 600; color: var(--ink-soft); }
 .prices input { width: 96px; padding: 7px 9px; border: 2px solid var(--ink); background: var(--paper); border-radius: 4px; font-weight: 600; }
 .hint-count { margin-left: auto; font-weight: 600; color: var(--ink-soft); }
+.prices .search input { width: 170px; }
+.sorter { display: flex; flex-direction: column; font-size: .8rem; font-weight: 600; color: var(--ink-soft); }
+.sorter select { padding: 7px 9px; border: 2px solid var(--ink); background: var(--paper); border-radius: 4px; font-weight: 600; color: var(--ink); }
 
 /* ---------- Flyers ---------- */
 .board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 28px; align-items: start; max-width: 1280px; }
@@ -262,6 +265,10 @@ a.flyer { color: inherit; text-decoration: none; display: block; }
     .prices { width: 100%; }
     .prices label { flex: 1; }
     .prices input { width: 100%; }
+    .prices { flex-wrap: wrap; }
+    .prices .search { flex-basis: 100%; }
+    .prices .search input { width: 100%; }
+    .sorter { width: 100%; }
     .pager { gap: 8px; flex-wrap: wrap; }
 
     /* Details */

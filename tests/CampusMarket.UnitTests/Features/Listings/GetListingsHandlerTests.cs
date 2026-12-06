@@ -36,8 +36,10 @@ public class GetListingsHandlerTests
         decimal? minPrice = null,
         decimal? maxPrice = null,
         int page = 1,
-        int pageSize = 20)
-        => new(category, minPrice, maxPrice, page, pageSize);
+        int pageSize = 20,
+        string? search = null,
+        string? sort = null)
+        => new(category, minPrice, maxPrice, page, pageSize, Search: search, Sort: sort);
 
     [Fact]
     public async Task Given_GetListings_When_Handling_Then_ReturnsOnlyActiveListings()
@@ -164,5 +166,107 @@ public class GetListingsHandlerTests
 
         (result.Value.Items.Select(i => i.Id)).Should().BeEquivalentTo(new[] { draft.Id, reserved.Id, sold.Id });
         (result.Value.TotalCount).Should().Be(3);
+    }
+
+    // ---------- Search and sort ----------
+
+    private async Task<Listing> AddActiveWithOriginalPriceAsync(string title, decimal askingPrice, decimal originalPrice)
+    {
+        var listing = Listing.CreateDraft(
+            Guid.NewGuid(),
+            title,
+            Category.Other,
+            Condition.Good,
+            Money.Create(askingPrice).Value,
+            Money.Create(originalPrice).Value,
+            ageInMonths: 6).Value;
+        listing.Publish();
+        await _listings.AddAsync(listing);
+        return listing;
+    }
+
+    [Fact]
+    public async Task Given_Search_When_Handling_Then_ReturnsOnlyTitlesThatContainItIgnoringCase()
+    {
+        var algebra = await AddActiveAsync("Linear Algebra", Category.Textbooks, 70m);
+        await AddActiveAsync("ThinkPad T480", Category.Laptops, 1300m);
+
+        var result = await _handler.HandleAsync(Query(search: "  ALGEBRA "));
+
+        var item = (result.Value.Items).Should().ContainSingle().Which;
+        (item.Id).Should().Be(algebra.Id);
+        (result.Value.TotalCount).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Given_EmptySearch_When_Handling_Then_ReturnsEveryActiveListing()
+    {
+        await AddActiveAsync("Linear Algebra", Category.Textbooks, 70m);
+        await AddActiveAsync("ThinkPad T480", Category.Laptops, 1300m);
+
+        var result = await _handler.HandleAsync(Query(search: "   "));
+
+        (result.Value.TotalCount).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Given_SortByPrice_When_Handling_Then_ReturnsCheapestFirst()
+    {
+        await AddActiveAsync("B middle", Category.Other, 50m);
+        await AddActiveAsync("A expensive", Category.Other, 90m);
+        await AddActiveAsync("C cheap", Category.Other, 10m);
+
+        var result = await _handler.HandleAsync(Query(sort: "price"));
+
+        (result.Value.Items.Select(l => l.AskingPrice)).Should().Equal(10m, 50m, 90m);
+    }
+
+    [Fact]
+    public async Task Given_SortByPriceDescending_When_Handling_Then_ReturnsMostExpensiveFirst()
+    {
+        await AddActiveAsync("B middle", Category.Other, 50m);
+        await AddActiveAsync("A expensive", Category.Other, 90m);
+        await AddActiveAsync("C cheap", Category.Other, 10m);
+
+        var result = await _handler.HandleAsync(Query(sort: "price-desc"));
+
+        (result.Value.Items.Select(l => l.AskingPrice)).Should().Equal(90m, 50m, 10m);
+    }
+
+    [Fact]
+    public async Task Given_SortByDiscount_When_Handling_Then_ReturnsBiggestDiscountFirst()
+    {
+        var small = await AddActiveWithOriginalPriceAsync("Small discount", 90m, 100m);   // -10%
+        var big = await AddActiveWithOriginalPriceAsync("Big discount", 20m, 100m);       // -80%
+        var middle = await AddActiveWithOriginalPriceAsync("Middle discount", 50m, 100m); // -50%
+
+        var result = await _handler.HandleAsync(Query(sort: "discount"));
+
+        (result.Value.Items.Select(l => l.Id)).Should().Equal(big.Id, middle.Id, small.Id);
+    }
+
+    [Fact]
+    public async Task Given_UnknownSort_When_Handling_Then_FallsBackToTitleOrder()
+    {
+        await AddActiveAsync("Zebra notes", Category.Other, 10m);
+        await AddActiveAsync("apple notes", Category.Other, 90m);
+
+        var result = await _handler.HandleAsync(Query(sort: "whatever"));
+
+        (result.Value.Items.Select(l => l.Title)).Should().Equal("apple notes", "Zebra notes");
+    }
+
+    [Fact]
+    public async Task Given_SearchAndSort_When_Handling_Then_PagesTheSortedMatches()
+    {
+        await AddActiveAsync("Calculus I", Category.Textbooks, 40m);
+        await AddActiveAsync("Calculus II", Category.Textbooks, 20m);
+        await AddActiveAsync("Physics", Category.Textbooks, 5m);
+
+        var result = await _handler.HandleAsync(Query(search: "calculus", sort: "price", page: 2, pageSize: 1));
+
+        var item = (result.Value.Items).Should().ContainSingle().Which;
+        (item.Title).Should().Be("Calculus I");
+        (result.Value.TotalCount).Should().Be(2);
     }
 }

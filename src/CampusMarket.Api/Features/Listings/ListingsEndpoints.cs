@@ -6,6 +6,7 @@ using CampusMarket.Api.Features.Listings.GetListingById;
 using CampusMarket.Api.Features.Listings.GetListings;
 using CampusMarket.Api.Features.Listings.PublishListing;
 using CampusMarket.Api.Features.Listings.SuggestPrice;
+using CampusMarket.Api.Features.Listings.UnpublishListing;
 using CampusMarket.Api.Features.Listings.UpdateListing;
 
 namespace CampusMarket.Api.Features.Listings;
@@ -26,6 +27,7 @@ public static class ListingsEndpoints
         group.MapUpdateListingEndpoint();   // PUT    /api/v1/listings/{id}
         group.MapDeleteListingEndpoint();   // DELETE /api/v1/listings/{id}
         group.MapPublishListingEndpoint();  // POST   /api/v1/listings/{id}/publish
+        group.MapUnpublishListingEndpoint(); // POST  /api/v1/listings/{id}/unpublish
         group.MapConfirmSaleEndpoint();     // POST   /api/v1/listings/{id}/confirm-sale
         group.MapSuggestPriceEndpoint();    // POST   /api/v1/listings/price-suggestion
 

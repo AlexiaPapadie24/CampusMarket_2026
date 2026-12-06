@@ -125,6 +125,49 @@ public class ListingTests
         (listing.Version).Should().Be(version);
     }
 
+    // ---------- Unpublish (take down) ----------
+
+    [Fact]
+    public void Given_ActiveListing_When_Unpublishing_Then_BecomesDraftAndIncrementsVersion()
+    {
+        var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Active);
+        var before = listing.Version;
+
+        var result = listing.Unpublish();
+
+        (result.IsSuccess).Should().BeTrue();
+        (listing.Status).Should().Be(ListingStatus.Draft);
+        (listing.Version).Should().Be(before + 1);
+    }
+
+    [Theory]
+    [InlineData(ListingStatus.Draft)]
+    [InlineData(ListingStatus.Reserved)]
+    [InlineData(ListingStatus.Sold)]
+    public void Given_Listing_When_Unpublishing_Then_NonActiveFailsWithNotActiveAndKeepsState(ListingStatus status)
+    {
+        var listing = TestData.InStatus(Guid.NewGuid(), status);
+        var version = listing.Version;
+
+        var result = listing.Unpublish();
+
+        ResultAssert.Failed(result, ErrorType.Validation, "Listing.NotActive");
+        (listing.Status).Should().Be(status);
+        (listing.Version).Should().Be(version);
+    }
+
+    [Fact]
+    public void Given_UnpublishedListing_When_PublishingAgain_Then_BecomesActive()
+    {
+        var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Active);
+        listing.Unpublish();
+
+        var result = listing.Publish();
+
+        (result.IsSuccess).Should().BeTrue();
+        (listing.Status).Should().Be(ListingStatus.Active);
+    }
+
     // ---------- R2, R3, R4: Reserve ----------
 
     [Fact]

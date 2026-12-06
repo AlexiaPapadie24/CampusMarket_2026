@@ -153,6 +153,21 @@ public sealed class Listing
         }
     }
 
+    // Take a flyer down from the board without deleting it: Active -> Draft.
+    // Only an Active listing: a reserved one is held by a buyer, a sold one is final.
+    public Result Unpublish()
+    {
+        lock (_gate)
+        {
+            if (Status != ListingStatus.Active)
+                return Result.Failure(Error.Validation("Only an active listing can be taken down.", "Listing.NotActive"));
+
+            Status = ListingStatus.Draft;
+            Touch();
+            return Result.Success();
+        }
+    }
+
     // R2, R3, R4 (R5 lives in the handler; R6 in Reservation.IsActive)
     public Result<Reservation> Reserve(Guid buyerId, DateTimeOffset now)
     {

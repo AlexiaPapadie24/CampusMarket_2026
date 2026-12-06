@@ -82,11 +82,13 @@ export const requestPasswordReset = (data) => request("POST", "/auth/forgot-pass
 export const resetPassword = (data) => request("POST", "/auth/reset-password", data);
 
 // ---------- Listings (T4 + T5) ----------
-export function getListings({ category, minPrice, maxPrice, page, pageSize, sellerId }) {
+export function getListings({ category, minPrice, maxPrice, search, sort, page, pageSize, sellerId }) {
     const params = new URLSearchParams();
     if (category) params.set("category", category);
     if (minPrice) params.set("minPrice", minPrice);
     if (maxPrice) params.set("maxPrice", maxPrice);
+    if (search && search.trim()) params.set("search", search.trim());
+    if (sort) params.set("sort", sort);
     if (sellerId) params.set("sellerId", sellerId);
     params.set("page", page || 1);
     params.set("pageSize", pageSize || 8);
@@ -99,6 +101,7 @@ export const createListing = (listing) => request("POST", "/listings", listing);
 export const updateListing = (id, listing) => request("PUT", "/listings/" + id, listing);
 export const deleteListing = (id) => request("DELETE", "/listings/" + id);
 export const publishListing = (id, sellerId) => request("POST", "/listings/" + id + "/publish", { sellerId });
+export const unpublishListing = (id, sellerId) => request("POST", "/listings/" + id + "/unpublish", { sellerId });
 export const confirmSale = (id, sellerId, soldPrice) =>
     request("POST", "/listings/" + id + "/confirm-sale", { sellerId, soldPrice });
 

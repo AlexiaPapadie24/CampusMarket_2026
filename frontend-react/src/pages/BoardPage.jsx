@@ -6,14 +6,27 @@ import Flyer from "../components/Flyer.jsx";
 
 const PAGE_SIZE = 12; // divides by 4, 3 and 2 columns, so full pages have full rows
 
-// T4 — The board: Active listings with filters (category, min and max price) and pagination.
+// The sort options the API understands (GET /listings?sort=...).
+const SORTS = [
+    { value: "", label: "Title A–Z" },
+    { value: "price", label: "Cheapest first" },
+    { value: "price-desc", label: "Most expensive first" },
+    { value: "discount", label: "Biggest discount" }
+];
+
+const NO_FILTERS = { category: "", minPrice: "", maxPrice: "", search: "", sort: "" };
+
+// T4 — The board: Active listings with filters (category, title search, min and max price),
+// sorting and pagination.
 export default function BoardPage() {
     const { members } = useOutletContext();
 
     const [category, setCategory] = useState("");
     const [minPrice, setMinPrice] = useState("");
     const [maxPrice, setMaxPrice] = useState("");
-    const [filters, setFilters] = useState({ category: "", minPrice: "", maxPrice: "" }); // the applied filters
+    const [search, setSearch] = useState("");
+    const [sort, setSort] = useState("");
+    const [filters, setFilters] = useState(NO_FILTERS); // the applied filters
     const [page, setPage] = useState(1);
 
     const [data, setData] = useState(null);
@@ -35,21 +48,31 @@ export default function BoardPage() {
     function pickCategory(value) {
         setCategory(value);
         setPage(1); // new filters always start from the first page
-        setFilters({ category: value, minPrice, maxPrice });
+        setFilters({ category: value, minPrice, maxPrice, search, sort });
     }
 
-    function applyPrices(e) {
+    // The search box and the prices are applied together, with the Apply button (or Enter).
+    function applyForm(e) {
         e.preventDefault();
         setPage(1);
-        setFilters({ category, minPrice, maxPrice });
+        setFilters({ category, minPrice, maxPrice, search, sort });
+    }
+
+    // A new sort order is applied at once.
+    function pickSort(value) {
+        setSort(value);
+        setPage(1);
+        setFilters({ category, minPrice, maxPrice, search, sort: value });
     }
 
     function clearFilters() {
         setCategory("");
         setMinPrice("");
         setMaxPrice("");
+        setSearch("");
+        setSort("");
         setPage(1);
-        setFilters({ category: "", minPrice: "", maxPrice: "" });
+        setFilters(NO_FILTERS);
     }
 
     const nameOf = (id) => (members.find((m) => m.id === id) || {}).name;
@@ -70,7 +93,10 @@ export default function BoardPage() {
                     ))}
                 </div>
 
-                <form className="prices" onSubmit={applyPrices}>
+                <form className="prices" onSubmit={applyForm}>
+                    <label htmlFor="search" className="search">Title
+                        <input id="search" type="search" placeholder="e.g. algebra" value={search} onChange={(e) => setSearch(e.target.value)} />
+                    </label>
                     <label htmlFor="min">From (lei)
                         <input id="min" type="number" min="0" placeholder="0" value={minPrice} onChange={(e) => setMinPrice(e.target.value)} />
                     </label>
@@ -79,6 +105,12 @@ export default function BoardPage() {
                     </label>
                     <button className="btn btn-ink" type="submit">Apply</button>
                 </form>
+
+                <label htmlFor="sort" className="sorter">Sort by
+                    <select id="sort" value={sort} onChange={(e) => pickSort(e.target.value)}>
+                        {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                    </select>
+                </label>
 
                 {data && (
                     <span className="hint-count">
@@ -93,7 +125,7 @@ export default function BoardPage() {
             {data && data.items.length === 0 && (
                 <div className="empty-note">
                     <h2>Nothing pinned here</h2>
-                    <p>No flyer matches this category and price range. Try a wider range or another category.</p>
+                    <p>No flyer matches this title, category and price range. Try another word, a wider range or another category.</p>
                     <button className="btn btn-ink" type="button" onClick={clearFilters}>Show every flyer</button>
                 </div>
             )}
