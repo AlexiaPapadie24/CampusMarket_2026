@@ -3,13 +3,12 @@ import { Link, useOutletContext, useParams } from "react-router-dom";
 import { getListing } from "../api.js";
 import { categoryOf, discount, formatPrice } from "../constants.js";
 import ReservePanel from "../components/ReservePanel.jsx";
-import ChatPanel from "../components/ChatPanel.jsx";
 
 // T4 — Details of one listing, drawn as a big flyer. The id comes from the address: /board/:id
 // T7 — With the reserve panel under it. After a reservation the listing is loaded again.
 export default function FlyerDetailsPage() {
     const { id } = useParams();
-    const { members } = useOutletContext();
+    const { memberId, members } = useOutletContext();
     const [listing, setListing] = useState(null);
     const [error, setError] = useState("");
 
@@ -38,6 +37,8 @@ export default function FlyerDetailsPage() {
     const off = discount(listing.askingPrice, listing.originalPrice);
     const seller = (members.find((m) => m.id === listing.sellerId) || {}).name || "the seller";
     const tabText = formatPrice(listing.askingPrice) + " · " + seller;
+    const isSeller = memberId && memberId === listing.sellerId;
+    const askUrl = `/messages?listingId=${listing.id}&otherMemberId=${listing.sellerId}`;
 
     return (
         <section>
@@ -63,8 +64,17 @@ export default function FlyerDetailsPage() {
                     </dl>
                 </div>
             </article>
+            {listing.status === "Active" && (
+                <div className="listing-contact">
+                    <Link
+                        className="btn btn-ink"
+                        to={isSeller ? "/messages" : askUrl}
+                    >
+                        {isSeller ? "View messages" : "Ask seller"}
+                    </Link>
+                </div>
+            )}
             <ReservePanel listing={listing} onChanged={loadListing} />
-            <ChatPanel listing={listing} />
         </section>
     );
 }

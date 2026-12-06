@@ -3,11 +3,11 @@
 **A second-hand marketplace for students**: textbooks, problem sets, laptops and lab equipment, with an AI module that suggests a fair asking price.
 
 > **Quick start**
-> 1. **Run the API:** `dotnet run --project src/CampusMarket.Api` (listens on `http://localhost:5080`, every route starts with `/api/v1`, in-memory storage by default).
+> 1. **Run the API:** `dotnet run --project src/CampusMarket.Api` (listens on `http://localhost:5080`, every route starts with `/api/v1`, SQLite storage by default).
 > 2. **Import the Postman collections:** in Postman choose **Import** and select the collection files from the `postman/` folder.
 > 3. **Run the requests** top to bottom in each folder, or use **Run collection** (details in [14. Running the Project](#14-running-the-project)).
 >
-> **Frontend:** `python3 -m http.server 5500 --directory frontend`, then open `http://localhost:5500/`. The API must be running on `http://localhost:5080`; that origin is already allowed by CORS.
+> **Frontend:** From `frontend-react`, run `npm install` once and `npm run dev`, then open `http://localhost:5173`.
 
 ---
 
@@ -90,7 +90,7 @@ The suggestion is advisory only. The seller always sets the final price.
 | Time | `TimeProvider` for all clock-dependent logic |
 | Machine learning | ML.NET (`Microsoft.ML`, `Microsoft.ML.FastTree`) |
 | Testing | xUnit with hand-written fakes, `FixedTimeProvider`, `WebApplicationFactory`, coverlet + ReportGenerator |
-| Frontend | Plain HTML + CSS + JavaScript, no build step (served as static files) |
+| Frontend | React 18, Vite, React Router |
 | API testing | Postman collections |
 
 ---
@@ -555,7 +555,7 @@ CampusMarket/
 │       │   ├── Listings/        CreateListing, GetListings, GetListingById, UpdateListing, DeleteListing, PublishListing, ConfirmSale, SuggestPrice
 │       │   └── Reservations/    ReserveListing (CancelReservation, GetMyReservations planned)
 │       └── Program.cs
-├── frontend/                    index, listings, seller and price-suggestion pages; api.js; style.css
+├── frontend-react/              React app (Vite), pages, components and frontend tests
 ├── tests/
 │   ├── CampusMarket.UnitTests/
 │   └── CampusMarket.IntegrationTests/
@@ -654,7 +654,7 @@ POST /api/v1/listings/price-suggestion
 
 ## 9. AI Module — SuggestPrice
 
-> **Status:** the `SuggestPrice` endpoint and both frontend widgets (React and the legacy plain HTML page) are implemented with a deterministic **baseline** (`mode: "baseline"`). The ML.NET model and the Train/Evaluate tools are still planned; the contract below is already stable.
+> **Status:** the `SuggestPrice` endpoint and React price guide are implemented with a deterministic **baseline** (`mode: "baseline"`). The ML.NET model and the Train/Evaluate tools are still planned; the contract below is already stable.
 
 ### 9.1 Model
 
@@ -662,7 +662,7 @@ POST /api/v1/listings/price-suggestion
 |------|----------|
 | Task | Regression |
 | Trainer | `FastTree` (`Microsoft.ML.FastTree`) |
-| Features | Category (one-hot), Condition (one-hot), AgeInMonths, OriginalPrice |
+| Features | Category (one-hot), Condition (one-hot), AgeInMonths, AskingPrice |
 | Label | SoldPrice |
 | Output | Suggested price, with range = suggestion ± RMSE measured on the test set |
 | Artifact | `price-model.zip`, produced by the Train tool and loaded at API startup |
@@ -722,6 +722,14 @@ If the model does not outperform the baseline, this is reported as a result rath
 | **Cold start**: a category with no sales | Fall back to the category baseline or the global average |
 | **Synthetic data circularity**: the model learns the generator's own formula | Report synthetic results separately; retrain on real sales |
 | **Overfitting** on a small dataset | Limit the number of trees and leaves; compare train and test error |
+
+### 9.7 Mario's AI deliverables
+
+1. Build a separate Train/Evaluate tool using `Microsoft.ML.FastTree`; keep the synthetic CSV clearly labelled as synthetic.
+2. Train with `Category`, `Condition`, `AgeInMonths` and `AskingPrice`; use the actual `SoldPrice` as the label. Export real examples only from listings with `Status = Sold`.
+3. Use a held-out test set and report MAE, RMSE and R² for both FastTree and the average-price-per-category baseline. Do not present synthetic-only scores as real-world accuracy.
+4. Save the trained model as `price-model.zip`; have the API load it at startup and fall back to the existing baseline if it is missing or there are no comparable sales.
+5. Keep suggestions advisory: return the estimate and its ±RMSE range, but never change the seller's asking price automatically. Add focused tests and document the training/evaluation commands.
 
 ---
 
@@ -827,11 +835,20 @@ gantt
 
 ## 14. Running the Project
 
-**Prerequisites:** .NET 11 SDK, Postman, and Python 3 (only to serve the static frontend).
+**Prerequisites:** .NET 11 SDK, Node.js/npm, and Postman.
 
 1. **Run the API.** From the repository root, run `dotnet run --project src/CampusMarket.Api`. The API listens on `http://localhost:5080`, and every route starts with `/api/v1`. SQLite is the default provider; configure `ConnectionStrings__CampusMarket` to select the database file.
 2. **Import the Postman collections.** In Postman, choose **Import** and select all the collection files from the `postman/` folder (`CampusMarket.postman_collection.json`, `CampusMarket.Listings.postman_collection.json` and `CampusMarket.EFCore-SQLite-Demo.postman_collection.json`). Each collection already sets `baseUrl` to `http://localhost:5080`.
 3. **Run the requests.** With the API running, open a collection folder and send its requests from top to bottom, because the `Setup` requests create the data the later ones use. To run everything at once, right-click a collection, choose **Run collection** and press **Run**; every request has tests that report pass or fail.
-4. **Run the frontend.** The frontend is plain HTML/CSS/JavaScript with no build step. From the repository root, run `python3 -m http.server 5500 --directory frontend` and open `http://localhost:5500/`. The API must be running on `http://localhost:5080`; `http://localhost:5500` is already in `Cors:AllowedOrigins`. The price suggestion page is `http://localhost:5500/price-suggestion.html`.
-5. **Run the React app.** In `frontend-react`, run `npm install` once and then `npm run dev`; open `http://localhost:5173`. The React app includes member registration and sign-in screens, the seller screens and the price guide at `/#/price-suggestion`.
-6. **Configure email locally.** Create a Brevo API key and verify the sender address in Brevo. Set `AuthEmail:ApiKey` and `AuthEmail:SenderEmail` in .NET User Secrets; never put the API key in source control or the React app. Registration and password reset return `503` until the API key and verified sender are configured. For reliable delivery, use a sender on a domain you own and authenticate that domain with Brevo.
+4. **Run the frontend.** In `frontend-react`, run `npm install` once and then `npm run dev`; open `http://localhost:5173`. The React app includes member registration, messaging, seller screens and the price guide at `/#/price-suggestion`.
+5. **Configure email locally.** Create a Brevo API key and verify the sender address in Brevo. Set `AuthEmail:ApiKey` and `AuthEmail:SenderEmail` in .NET User Secrets; never put the API key in source control or the React app. Registration and password reset return `503` until the API key and verified sender are configured. For reliable delivery, use a sender on a domain you own and authenticate that domain with Brevo.
+
+### 14.1 Test buyer-seller chat with two accounts locally
+
+The API's `http` development launch profile uses `campusmarket-chat-test.db`, an ignored local SQLite file, so chat testing does not change `campusmarket.db`. If the test database does not exist, the API creates it on startup.
+
+1. Start the API with `dotnet run --project src/CampusMarket.Api`.
+2. In `frontend-react`, run `npm install` once and then `npm run dev`; open `http://localhost:5173`.
+3. Sign in as the seller in one browser profile and as a different member in another profile. Use **Ask seller** on a listing to start a conversation. Members can open **Messages** to see all conversations; a badge marks unread messages and clears when the conversation is opened. The inbox and conversation refresh every four seconds.
+
+This setup is local to one computer; it does not provide a shared service between teammates' laptops.

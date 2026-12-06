@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace CampusMarket.IntegrationTests;
@@ -12,60 +14,166 @@ public sealed class MessagesEndpointsTests
     public async Task Given_BuyerAndSeller_When_ExchangingMessages_Then_PersistsAndReturnsConversation()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
-        var client = factory.Client;
+        var seller = await factory.CreateMemberAsync("Seller Maria", "seller-chat@example.edu");
+        var buyer = await factory.CreateMemberAsync("Buyer Andrei", "buyer-chat@example.edu");
+        var listingId = await CreateListingAsync(factory.Client, seller.Id);
 
-        var sellerId = await CreateMemberAsync(client, "Seller Maria", "seller-chat@example.edu");
-        var buyerId = await CreateMemberAsync(client, "Buyer Andrei", "buyer-chat@example.edu");
-        var listingId = await CreateListingAsync(client, sellerId);
-
-        using var send1 = await client.PostAsJsonAsync($"/api/v1/listings/{listingId}/messages", new
+        using var send1 = await buyer.Client.PostAsJsonWithCsrfAsync($"/api/v1/listings/{listingId}/messages", new
         {
-            senderId = buyerId,
+            senderId = seller.Id,
             body = "Buna! Ne putem vedea in Copou?"
         });
         Assert.Equal(HttpStatusCode.Created, send1.StatusCode);
+        var firstMessage = await send1.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(buyer.Id, firstMessage.GetProperty("senderId").GetGuid());
 
-        using var send2 = await client.PostAsJsonAsync($"/api/v1/listings/{listingId}/messages", new
+        using var send2 = await seller.Client.PostAsJsonWithCsrfAsync($"/api/v1/listings/{listingId}/messages", new
         {
-            senderId = sellerId,
-            recipientId = buyerId,
+            recipientId = buyer.Id,
             body = "Sigur, maine la 14:00 la corp A."
         });
         Assert.Equal(HttpStatusCode.Created, send2.StatusCode);
 
-        using var getRes = await client.GetAsync($"/api/v1/listings/{listingId}/messages?memberId={buyerId}");
+        using var getRes = await buyer.Client.GetAsync(
+            $"/api/v1/listings/{listingId}/messages");
         Assert.Equal(HttpStatusCode.OK, getRes.StatusCode);
 
         var messages = await getRes.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(2, messages.GetArrayLength());
         Assert.Equal("Buna! Ne putem vedea in Copou?", messages[0].GetProperty("body").GetString());
         Assert.Equal("Sigur, maine la 14:00 la corp A.", messages[1].GetProperty("body").GetString());
+
+        using var buyerConversationsResponse = await buyer.Client.GetAsync("/api/v1/messages/conversations");
+        Assert.Equal(HttpStatusCode.OK, buyerConversationsResponse.StatusCode);
+        var buyerConversations = await buyerConversationsResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(seller.Id, buyerConversations[0].GetProperty("otherMemberId").GetGuid());
+        Assert.Equal(1, buyerConversations[0].GetProperty("unreadCount").GetInt32());
+
+        using var conversationsResponse = await seller.Client.GetAsync("/api/v1/messages/conversations");
+        Assert.Equal(HttpStatusCode.OK, conversationsResponse.StatusCode);
+        var conversations = await conversationsResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Single(conversations.EnumerateArray());
+        var conversation = conversations[0];
+        Assert.Equal("Manual Fizica", conversation.GetProperty("listingTitle").GetString());
+        Assert.Equal(buyer.Id, conversation.GetProperty("otherMemberId").GetGuid());
+        Assert.Equal(1, conversation.GetProperty("unreadCount").GetInt32());
+
+        using var markRead = await seller.Client.PostAsJsonWithCsrfAsync(
+            $"/api/v1/messages/conversations/{listingId}/{buyer.Id}/read",
+            null);
+        Assert.Equal(HttpStatusCode.NoContent, markRead.StatusCode);
+
+        using var refreshedConversations = await seller.Client.GetAsync("/api/v1/messages/conversations");
+        Assert.Equal(HttpStatusCode.OK, refreshedConversations.StatusCode);
+        var refreshed = await refreshedConversations.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(0, refreshed[0].GetProperty("unreadCount").GetInt32());
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<CampusMarket.Api.Infrastructure.Ef.AppDbContext>();
+        var readAt = await database.Messages
+            .Where(message => message.ListingId == listingId && message.RecipientId == seller.Id)
+            .Select(message => message.ReadAt)
+            .SingleAsync();
+        Assert.NotNull(readAt);
     }
 
     [Fact]
     public async Task Given_EmptyMessage_When_Posting_Then_ReturnsBadRequest()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
-        var client = factory.Client;
+        var seller = await factory.CreateMemberAsync("Seller Two", "seller2-chat@example.edu");
+        var buyer = await factory.CreateMemberAsync("Buyer Two", "buyer2-chat@example.edu");
+        var listingId = await CreateListingAsync(factory.Client, seller.Id);
 
-        var sellerId = await CreateMemberAsync(client, "Seller Two", "seller2-chat@example.edu");
-        var buyerId = await CreateMemberAsync(client, "Buyer Two", "buyer2-chat@example.edu");
-        var listingId = await CreateListingAsync(client, sellerId);
-
-        using var response = await client.PostAsJsonAsync($"/api/v1/listings/{listingId}/messages", new
+        using var response = await buyer.Client.PostAsJsonWithCsrfAsync($"/api/v1/listings/{listingId}/messages", new
         {
-            senderId = buyerId,
             body = "   "
         });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    private static async Task<Guid> CreateMemberAsync(HttpClient client, string name, string email)
+    [Fact]
+    public async Task Given_UnauthenticatedClient_When_AccessingMessages_Then_RequiresAuthentication()
     {
-        using var response = await client.PostAsJsonAsync("/api/v1/members", new { name, email });
-        response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        await using var factory = await EfCoreApiFactory.CreateAsync();
+        var listingId = Guid.NewGuid();
+
+        using var getResponse = await factory.Client.GetAsync($"/api/v1/listings/{listingId}/messages");
+        Assert.Equal(HttpStatusCode.Unauthorized, getResponse.StatusCode);
+
+        using var conversationsResponse = await factory.Client.GetAsync("/api/v1/messages/conversations");
+        Assert.Equal(HttpStatusCode.Unauthorized, conversationsResponse.StatusCode);
+
+        using var markReadResponse = await factory.Client.PostAsync(
+            $"/api/v1/messages/conversations/{listingId}/{Guid.NewGuid()}/read",
+            null);
+        Assert.Equal(HttpStatusCode.Unauthorized, markReadResponse.StatusCode);
+
+        using var sendResponse = await factory.Client.PostAsJsonAsync(
+            $"/api/v1/listings/{listingId}/messages",
+            new { body = "Hello" });
+        Assert.Equal(HttpStatusCode.Unauthorized, sendResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task GivenExistingDatabaseWithoutMessagesTable_WhenInitializing_ThenAddsTableWithoutRemovingMembers()
+    {
+        await using var factory = await EfCoreApiFactory.CreateAsync();
+        await factory.CreateMemberAsync("Existing Member", "existing-member@example.edu");
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<CampusMarket.Api.Infrastructure.Ef.AppDbContext>();
+        await database.Database.ExecuteSqlRawAsync("""DROP TABLE "Messages";""");
+
+        var initializer = new CampusMarket.Api.Infrastructure.Ef.EfDatabaseInitializer(
+            factory.Services.GetRequiredService<IServiceScopeFactory>());
+        await initializer.StartAsync(CancellationToken.None);
+
+        Assert.Equal(1, await database.Members.CountAsync());
+        Assert.Empty(await database.Messages.ToListAsync());
+    }
+
+    [Fact]
+    public async Task GivenExistingMessagesTableWithoutReadAt_WhenInitializing_ThenAddsReadAtColumn()
+    {
+        await using var factory = await EfCoreApiFactory.CreateAsync();
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<CampusMarket.Api.Infrastructure.Ef.AppDbContext>();
+        await database.Database.ExecuteSqlRawAsync("""DROP TABLE "Messages";""");
+        await database.Database.ExecuteSqlRawAsync(
+            """
+            CREATE TABLE "Messages" (
+                "Id" TEXT NOT NULL CONSTRAINT "PK_Messages" PRIMARY KEY,
+                "ListingId" TEXT NOT NULL,
+                "SenderId" TEXT NOT NULL,
+                "RecipientId" TEXT NOT NULL,
+                "Body" TEXT NOT NULL,
+                "SentAt" TEXT NOT NULL
+            );
+            """);
+
+        var initializer = new CampusMarket.Api.Infrastructure.Ef.EfDatabaseInitializer(
+            factory.Services.GetRequiredService<IServiceScopeFactory>());
+        await initializer.StartAsync(CancellationToken.None);
+
+        await database.Database.OpenConnectionAsync();
+        try
+        {
+            await using var command = database.Database.GetDbConnection().CreateCommand();
+            command.CommandText = """PRAGMA table_info("Messages");""";
+            await using var reader = await command.ExecuteReaderAsync();
+            var columns = new List<string>();
+            while (await reader.ReadAsync())
+                columns.Add(reader.GetString(1));
+
+            Assert.Contains("ReadAt", columns);
+        }
+        finally
+        {
+            await database.Database.CloseConnectionAsync();
+        }
     }
 
     private static async Task<Guid> CreateListingAsync(HttpClient client, Guid sellerId)

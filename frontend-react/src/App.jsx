@@ -12,6 +12,7 @@ import LoginPage from "./pages/LoginPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
 import ConfirmEmailPage from "./pages/ConfirmEmailPage.jsx";
 import PasswordRecoveryPage from "./pages/PasswordRecoveryPage.jsx";
+import MessagesPage from "./pages/MessagesPage.jsx";
 
 // One route per screen. HashRouter keeps addresses like /#/board, so any static server works.
 export default function App() {
@@ -27,6 +28,7 @@ export default function App() {
                         <Route path="/register" element={<RegisterPage />} />
                         <Route path="/confirm-email" element={<ConfirmEmailPage />} />
                         <Route path="/recover-password" element={<PasswordRecoveryPage />} />
+                        <Route path="/messages" element={<RequireAuth message="Sign in to view your messages."><MessagesPage /></RequireAuth>} />
                         <Route path="/stall" element={<StallPage />} />
                         <Route path="/price-suggestion" element={<PriceSuggestionPage />} />
                         <Route path="/reservations" element={<RequireAuth><MyReservationsPage /></RequireAuth>} />

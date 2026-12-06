@@ -1,7 +1,7 @@
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./AuthContext.jsx";
 
-export default function RequireAuth({ children }) {
+export default function RequireAuth({ children, message = "Sign in to create or edit a flyer." }) {
     const { member, loading } = useAuth();
     const location = useLocation();
 
@@ -16,7 +16,7 @@ export default function RequireAuth({ children }) {
                 replace
                 state={{
                     from: location,
-                    message: "Sign in to create or edit a flyer."
+                    message
                 }}
             />
         );

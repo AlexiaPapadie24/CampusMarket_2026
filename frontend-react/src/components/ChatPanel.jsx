@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useOutletContext } from "react-router-dom";
-import { getListingMessages, sendListingMessage } from "../api.js";
+import { useOutletContext } from "react-router-dom";
+import { getListingMessages, markConversationRead, sendListingMessage } from "../api.js";
 import { asList, errorOf } from "../domainRules.js";
 
-export default function ChatPanel({ listing }) {
+export default function ChatPanel({ listing, conversationMemberId = "", onConversationUpdated }) {
     const { memberId, members } = useOutletContext();
     const [messages, setMessages] = useState([]);
-    const [selectedBuyerId, setSelectedBuyerId] = useState("");
+    const [selectedBuyerId, setSelectedBuyerId] = useState(conversationMemberId);
     const [body, setBody] = useState("");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const bottomRef = useRef(null);
+    const lastMarkedMessageId = useRef("");
 
     const isSeller = Boolean(memberId && memberId === listing.sellerId);
 
@@ -22,7 +23,7 @@ export default function ChatPanel({ listing }) {
     const loadMessages = useCallback(async () => {
         if (!memberId) return;
         try {
-            const data = await getListingMessages(listing.id, memberId);
+            const data = await getListingMessages(listing.id);
             setMessages(asList(data));
             setError("");
         } catch (e) {
@@ -40,7 +41,6 @@ export default function ChatPanel({ listing }) {
         return () => clearInterval(timer);
     }, [memberId, loadMessages]);
 
-    // When the seller views the listing, group threads by buyerId
     const buyerThreads = useMemo(() => {
         if (!isSeller) return [];
         const ids = new Set();
@@ -51,12 +51,6 @@ export default function ChatPanel({ listing }) {
         return Array.from(ids);
     }, [isSeller, messages, memberId]);
 
-    useEffect(() => {
-        if (isSeller && buyerThreads.length > 0 && !buyerThreads.includes(selectedBuyerId)) {
-            setSelectedBuyerId(buyerThreads[0]);
-        }
-    }, [isSeller, buyerThreads, selectedBuyerId]);
-
     const visibleMessages = useMemo(() => {
         if (!isSeller) return messages;
         if (!selectedBuyerId) return [];
@@ -64,6 +58,44 @@ export default function ChatPanel({ listing }) {
             (m) => m.senderId === selectedBuyerId || m.recipientId === selectedBuyerId
         );
     }, [isSeller, messages, selectedBuyerId]);
+
+    const conversationPeerId = isSeller ? selectedBuyerId : listing.sellerId;
+    const lastIncomingMessageId = useMemo(
+        () => [...visibleMessages].reverse().find(message => message.recipientId === memberId)?.id || "",
+        [memberId, visibleMessages]
+    );
+
+    useEffect(() => {
+        setSelectedBuyerId(conversationMemberId);
+        lastMarkedMessageId.current = "";
+    }, [conversationMemberId, listing.id]);
+
+    useEffect(() => {
+        if (!isSeller || buyerThreads.length === 0) return;
+
+        if (conversationMemberId && buyerThreads.includes(conversationMemberId)) {
+            setSelectedBuyerId(conversationMemberId);
+        } else if (!buyerThreads.includes(selectedBuyerId)) {
+            setSelectedBuyerId(buyerThreads[0]);
+        }
+    }, [buyerThreads, conversationMemberId, isSeller, selectedBuyerId]);
+
+    useEffect(() => {
+        lastMarkedMessageId.current = "";
+    }, [conversationPeerId, listing.id]);
+
+    useEffect(() => {
+        if (!conversationPeerId || !lastIncomingMessageId || lastMarkedMessageId.current === lastIncomingMessageId)
+            return;
+
+        lastMarkedMessageId.current = lastIncomingMessageId;
+        markConversationRead(listing.id, conversationPeerId)
+            .then(() => onConversationUpdated?.())
+            .catch(error => {
+                lastMarkedMessageId.current = "";
+                setError(errorOf(error));
+            });
+    }, [conversationPeerId, lastIncomingMessageId, listing.id, onConversationUpdated]);
 
     useEffect(() => {
         bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -76,13 +108,13 @@ export default function ChatPanel({ listing }) {
         setError("");
         try {
             const payload = {
-                senderId: memberId,
                 recipientId: isSeller ? selectedBuyerId : listing.sellerId,
                 body: body.trim()
             };
             await sendListingMessage(listing.id, payload);
             setBody("");
             await loadMessages();
+            await onConversationUpdated?.();
         } catch (err) {
             setError(errorOf(err));
         } finally {
@@ -90,36 +122,17 @@ export default function ChatPanel({ listing }) {
         }
     }
 
-    if (!memberId) {
-        return (
-            <aside className="chat-panel">
-                <h3>Ask the seller</h3>
-                <p><Link to="/login">Sign in</Link> to message <b>{memberName(listing.sellerId)}</b> about this item.</p>
-            </aside>
-        );
-    }
-
     return (
         <aside className="chat-panel" aria-label="Conversation">
             <div className="chat-header">
-                <h3>{isSeller ? "Messages from buyers" : `Chat with ${memberName(listing.sellerId)}`}</h3>
-                {isSeller && buyerThreads.length > 1 && (
-                    <label className="chat-thread-picker">
-                        <span>Buyer:</span>
-                        <select
-                            value={selectedBuyerId}
-                            onChange={(e) => setSelectedBuyerId(e.target.value)}
-                        >
-                            {buyerThreads.map((bId) => (
-                                <option key={bId} value={bId}>{memberName(bId)}</option>
-                            ))}
-                        </select>
-                    </label>
-                )}
+                <div>
+                    <h3>Chat with {memberName(conversationPeerId)}</h3>
+                    <p className="chat-listing-title">About: {listing.title}</p>
+                </div>
             </div>
 
-            {isSeller && buyerThreads.length === 0 ? (
-                <p className="chat-empty">No messages from buyers yet. When someone asks about your flyer, the thread will appear here.</p>
+            {isSeller && !selectedBuyerId ? (
+                <p className="chat-empty">Choose a conversation from your messages.</p>
             ) : (
                 <>
                     <div className="chat-messages">

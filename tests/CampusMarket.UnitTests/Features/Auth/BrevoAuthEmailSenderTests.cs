@@ -88,6 +88,24 @@ public sealed class BrevoAuthEmailSenderTests
     }
 
     [Fact]
+    public async Task Given_BrevoReturnsJsonError_When_SendingPasswordReset_Then_ReturnsDeliveryFailure()
+    {
+        using var client = CreateClient(new StubHttpMessageHandler((_, _) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest)
+            {
+                Content = new StringContent("{\"code\":\"invalid_parameter\",\"message\":\"Rejected\"}")
+            })));
+        var sender = CreateSender(client);
+
+        var result = await sender.SendPasswordResetAsync(
+            "member@example.edu",
+            "reset-token",
+            CancellationToken.None);
+
+        ResultAssert.Failed(result, ErrorType.Unavailable, "Auth.EmailDeliveryFailed");
+    }
+
+    [Fact]
     public async Task Given_BrevoRequestThrowsHttpException_When_SendingPasswordReset_Then_ReturnsDeliveryFailure()
     {
         using var client = CreateClient(new StubHttpMessageHandler(

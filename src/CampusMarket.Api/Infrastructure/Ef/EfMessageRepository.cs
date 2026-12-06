@@ -25,4 +25,32 @@ public sealed class EfMessageRepository : IMessageRepository
 
         return list.OrderBy(m => m.SentAt).ToList();
     }
+
+    public async Task<IReadOnlyList<Message>> GetByMemberIdAsync(Guid memberId, CancellationToken cancellationToken = default)
+    {
+        var messages = await _db.Messages
+            .Where(m => m.SenderId == memberId || m.RecipientId == memberId)
+            .ToListAsync(cancellationToken);
+
+        return messages.OrderBy(message => message.SentAt).ToList();
+    }
+
+    public async Task MarkConversationReadAsync(
+        Guid listingId,
+        Guid recipientId,
+        Guid senderId,
+        DateTimeOffset readAt,
+        CancellationToken cancellationToken = default)
+    {
+        var unreadMessages = await _db.Messages
+            .Where(m =>
+                m.ListingId == listingId &&
+                m.RecipientId == recipientId &&
+                m.SenderId == senderId &&
+                m.ReadAt == null)
+            .ToListAsync(cancellationToken);
+
+        foreach (var message in unreadMessages)
+            message.MarkAsRead(readAt);
+    }
 }

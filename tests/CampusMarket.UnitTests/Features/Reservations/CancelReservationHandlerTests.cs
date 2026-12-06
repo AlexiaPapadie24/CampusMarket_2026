@@ -2,6 +2,7 @@ using CampusMarket.Api.Common;
 using CampusMarket.Api.Domain;
 using CampusMarket.Api.Features.Reservations.CancelReservation;
 using CampusMarket.Api.Infrastructure;
+using CampusMarket.UnitTests.Fakes;
 using FluentAssertions;
 using Xunit;
 
@@ -86,5 +87,52 @@ public class CancelReservationHandlerTests
         var second = await Handler().HandleAsync(new CancelReservationCommand(reservation.Id, buyerId));
 
         ResultAssert.Failed(second, ErrorType.Conflict, "Listing.NotReserved");
+    }
+
+    [Fact]
+    public async Task CancelReservation_ReturnsError_WhenReservationUpdateFails()
+    {
+        var (_, reservation, buyerId) = await AddReservedAsync();
+        var updateError = Error.Conflict("Reservation.UpdateFailed", "Reservation update failed.");
+        var failingReservations = new FailingReservationRepository(_reservations)
+        {
+            UpdateError = updateError
+        };
+        var handler = new CancelReservationHandler(_listings, failingReservations, new InMemoryUnitOfWork());
+
+        var result = await handler.HandleAsync(new CancelReservationCommand(reservation.Id, buyerId));
+
+        ResultAssert.Failed(result, ErrorType.Conflict, "Reservation.UpdateFailed");
+    }
+
+    [Fact]
+    public async Task CancelReservation_ReturnsError_WhenListingUpdateFails()
+    {
+        var (_, reservation, buyerId) = await AddReservedAsync();
+        var updateError = Error.Conflict("Listing.UpdateFailed", "Listing update failed.");
+        var failingListings = new FailingListingRepository(_listings)
+        {
+            UpdateError = updateError
+        };
+        var handler = new CancelReservationHandler(failingListings, _reservations, new InMemoryUnitOfWork());
+
+        var result = await handler.HandleAsync(new CancelReservationCommand(reservation.Id, buyerId));
+
+        ResultAssert.Failed(result, ErrorType.Conflict, "Listing.UpdateFailed");
+    }
+
+    [Fact]
+    public async Task CancelReservation_ReturnsError_WhenUnitOfWorkFails()
+    {
+        var (_, reservation, buyerId) = await AddReservedAsync();
+        var saveError = Error.Conflict("Persistence.Conflict", "The commit failed.");
+        var handler = new CancelReservationHandler(
+            _listings,
+            _reservations,
+            new FailingUnitOfWork(saveError));
+
+        var result = await handler.HandleAsync(new CancelReservationCommand(reservation.Id, buyerId));
+
+        ResultAssert.Failed(result, ErrorType.Conflict, "Persistence.Conflict");
     }
 }

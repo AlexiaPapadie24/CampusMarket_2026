@@ -18,7 +18,11 @@ export default function LoginPage() {
         setSubmitting(true);
         try {
             await signIn(email, password);
-            navigate(location.state?.from?.pathname || "/stall", { replace: true });
+            const destination = location.state?.from;
+            navigate(
+                destination ? `${destination.pathname}${destination.search || ""}` : "/stall",
+                { replace: true }
+            );
         } catch (requestError) {
             setError(requestError.message);
         } finally {
