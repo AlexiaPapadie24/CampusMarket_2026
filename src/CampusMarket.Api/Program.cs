@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 using CampusMarket.Api.Features.Auth;
 using CampusMarket.Api.Features.Listings;
+using CampusMarket.Api.Features.Listings.SuggestPrice;
 using CampusMarket.Api.Features.Members;
 using CampusMarket.Api.Features.Messages;
 using CampusMarket.Api.Features.Reservations.CancelReservation;
@@ -49,6 +50,10 @@ builder.Services.AddCors(options =>
         policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
 var app = builder.Build();
+
+// Load the ML.NET artifact once at startup. A missing or invalid file degrades to the baseline.
+_ = app.Services.GetRequiredService<IPriceSuggester>();
+
 app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();

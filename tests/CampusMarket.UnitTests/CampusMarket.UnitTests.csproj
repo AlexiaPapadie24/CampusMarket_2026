@@ -32,6 +32,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The real artifact lets the unit tests cover the model-loaded and metadata paths. -->
+    <None Include="..\..\src\CampusMarket.Api\Models\price-model.zip" Link="Models\price-model.zip" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\CampusMarket.Api\Models\price-model.metrics.json" Link="Models\price-model.metrics.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Needed to unit-test ErrorHttpExtensions (IResult, DefaultHttpContext). -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>

@@ -148,9 +148,11 @@ export default function PriceSuggestionPage() {
                         </dl>
 
                         <p className="price-guide-source">
-                            {result.sampleSize > 0
-                                ? `Based on ${result.sampleSize} comparable ${result.sampleSize === 1 ? "listing" : "listings"} in this category, adjusted for condition.`
-                                : "No comparable sales yet; using the condition and age baseline."}
+                            {result.mode === "model"
+                                ? "Estimated by the ML.NET FastTree model; the range uses the RMSE measured on its test set."
+                                : result.sampleSize > 0
+                                    ? `Based on ${result.sampleSize} comparable ${result.sampleSize === 1 ? "listing" : "listings"} in this category, adjusted for condition.`
+                                    : "No comparable sales yet; using the condition and age baseline."}
                         </p>
                         <p className="price-guide-disclaimer">
                             This suggestion is not a valuation and never changes your listing automatically.

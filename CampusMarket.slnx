@@ -1,9 +1,13 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/CampusMarket.Api/CampusMarket.Api.csproj" />
+    <Project Path="src/CampusMarket.Ml/CampusMarket.Ml.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/CampusMarket.UnitTests/CampusMarket.UnitTests.csproj" />
     <Project Path="tests/CampusMarket.IntegrationTests/CampusMarket.IntegrationTests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/CampusMarket.ModelTrainer/CampusMarket.ModelTrainer.csproj" />
   </Folder>
 </Solution>
