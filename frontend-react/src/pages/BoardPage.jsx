@@ -4,7 +4,7 @@ import { getListings } from "../api.js";
 import { CATEGORIES } from "../constants.js";
 import Flyer from "../components/Flyer.jsx";
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 12; // divides by 4, 3 and 2 columns, so full pages have full rows
 
 // T4 — The board: Active listings with filters (category, min and max price) and pagination.
 export default function BoardPage() {
