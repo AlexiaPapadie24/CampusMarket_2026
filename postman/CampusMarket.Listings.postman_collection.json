@@ -1098,7 +1098,7 @@
                   "const body = pm.response.json();",
                   "pm.test(\"Suggestion is positive\", function () { pm.expect(body.suggestedPrice).to.be.above(0); });",
                   "pm.test(\"Range contains the suggestion\", function () { pm.expect(body.min).to.be.at.most(body.suggestedPrice); pm.expect(body.max).to.be.at.least(body.suggestedPrice); });",
-                  "pm.test(\"Mode is baseline while the model is unavailable\", function () { pm.expect(body.mode).to.eql(\"baseline\"); });",
+                  "pm.test(\"Mode is model or documented baseline fallback\", function () { pm.expect(body.mode).to.be.oneOf([\"model\", \"baseline\"]); });",
                   "pm.test(\"RMSE is positive\", function () { pm.expect(body.rmse).to.be.above(0); });"
                 ]
               }

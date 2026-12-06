@@ -22,6 +22,7 @@ public static class ListingsModule
         services.AddScoped<ICommandHandler<ConfirmSaleCommand, ConfirmSaleResponse>, ConfirmSaleHandler>();
         services.AddScoped<IQueryHandler<GetListingByIdQuery, GetListingByIdResponse>, GetListingByIdHandler>();
         services.AddScoped<IQueryHandler<GetListingsQuery, GetListingsResponse>, GetListingsHandler>();
+        services.AddSingleton<IPriceSuggester, MlNetPriceSuggester>();
         services.AddScoped<IQueryHandler<SuggestPriceQuery, SuggestPriceResponse>, SuggestPriceHandler>();
         return services;
     }

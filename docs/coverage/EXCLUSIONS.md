@@ -29,7 +29,17 @@ last one: residual lines that coverlet cannot exclude individually.
 | 7 | `System.Text.RegularExpressions.Generated.*` | `Exclude` | Source-generated regex implementation, not hand-written. |
 | 8 | `GeneratedCodeAttribute`, `CompilerGeneratedAttribute` | `ExcludeByAttribute` | Compiler-synthesised members (record members, async state machines). |
 | 9 | `**/obj/**/*.cs` | `ExcludeByFile` | Build-generated sources under `obj/` (assembly attributes and generated files); not source code. |
-| 10 | `CreateListingHandler.cs:55`, `CreateMemberHandler.cs:35`, `UpdateMemberHandler.cs:38` | not configurable | Defensive re-checks after the slice validators. Each validator applies the same rules as the domain factory/update method, so these branches are unreachable through the handlers. They are kept as guards and are the only uncovered business lines in the unit scope. The only other uncovered `SuggestPriceHandler` lines are its const declarations, which the compiler inlines; both condition switches are fully covered. |
+| 10 | `CreateListingHandler.cs:55`, `CreateMemberHandler.cs:35`, `UpdateMemberHandler.cs:38` | not configurable | Defensive re-checks after the slice validators. Each validator applies the same rules as the domain factory/update method, so these branches are unreachable through the handlers. They are kept as guards and are the main uncovered business lines in the unit scope. The remaining uncovered lines are `SuggestPriceHandler`/`MlNetPriceSuggester` const declarations (inlined by the compiler) and the defensive `float.IsFinite` guard in `MlNetPriceSuggester`, which a valid trained model does not hit. Both condition switches and the model/metadata paths are covered. |
+
+## ML schema and trainer
+
+`src/CampusMarket.Ml` contains only the ML.NET schema and metadata shared by the API and the
+trainer. `tools/CampusMarket.ModelTrainer` is a developer tool that produces the model artifact; it
+is not part of the API runtime. Both are outside the `[CampusMarket.Api]*` coverlet scope, and
+Sonar's `sonar.coverage.exclusions` also excludes them so the quality gate measures the API and the
+tests that exercise it. The runtime adapter `MlNetPriceSuggester` stays in the API scope and is
+covered by unit tests for missing/invalid artifacts and by the integration test that loads the real
+model.
 
 ## DTOs and mapping classes
 
@@ -43,9 +53,9 @@ excluding them would hide real coverage instead of protecting the metric.
 
 | Scope | Lines | Branches | Methods | Tests |
 |---|---:|---:|---:|---:|
-| **Unit** | **99.68%** (1578/1583) | **97.95%** (526/537) | **99.44%** (179/180) | 406 |
-| Integration | 74.93% | 51.72% | 77.34% | 53 |
-| Combined | **95.6%** (2514/2629) | **88.3%** (639/723) | **95.1%** (294/309) | 459 |
+| **Unit** | **99.64%** (1672/1678) | **97.52%** (551/565) | **99.46%** | 413 |
+| Integration | 73.62% (2007/2726) | 50.33% (378/751) | 76.89% | 53 |
+| Combined | **95.7%** (2610/2726) | **88.4%** (664/751) | **95.2%** (301/316) | 466 |
 
 The integration and combined scopes are lower because the integration suite has 53 end-to-end tests;
 they cover the main EF Core/HTTP paths (including R8 concurrency), the price-suggestion contract and

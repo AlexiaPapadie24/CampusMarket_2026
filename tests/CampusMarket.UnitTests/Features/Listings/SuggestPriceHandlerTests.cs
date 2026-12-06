@@ -13,7 +13,14 @@ public class SuggestPriceHandlerTests
     private static readonly DateTimeOffset Now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
     private readonly InMemoryListingRepository _listings = new();
 
-    private SuggestPriceHandler Handler() => new(_listings);
+    private SuggestPriceHandler Handler(PriceSuggestion? suggestion = null)
+        => new(_listings, new StubPriceSuggester(suggestion));
+
+    private sealed class StubPriceSuggester(PriceSuggestion? suggestion) : IPriceSuggester
+    {
+        public PriceSuggestion? Suggest(Category category, Condition condition, int ageInMonths, decimal listPrice)
+            => suggestion;
+    }
 
     private static SuggestPriceQuery Query(
         Category category = Category.Laptops,
@@ -42,6 +49,32 @@ public class SuggestPriceHandlerTests
         var reservation = listing.Reserve(Guid.NewGuid(), Now).Value;
         listing.MarkSold(reservation, Money.Create(soldPrice).Value);
         return listing;
+    }
+
+    [Fact]
+    public async Task Given_ModelIsAvailable_When_SuggestingPrice_Then_UsesModelSuggestion()
+    {
+        var result = await Handler(new PriceSuggestion(123.45m, 12m)).HandleAsync(Query());
+
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.SuggestedPrice).Should().Be(123.45m);
+        (result.Value.Rmse).Should().Be(12m);
+        (result.Value.Min).Should().Be(111.45m);
+        (result.Value.Max).Should().Be(135.45m);
+        (result.Value.Mode).Should().Be("model");
+        (result.Value.SampleSize).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Given_ModelSuggestionAboveTheLimit_When_SuggestingPrice_Then_CapsTheSuggestion()
+    {
+        var result = await Handler(new PriceSuggestion(1_500_000m, 100m)).HandleAsync(Query());
+
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.SuggestedPrice).Should().Be(1_000_000m);
+        (result.Value.Rmse).Should().Be(100m);
+        (result.Value.Min).Should().Be(999_900m);
+        (result.Value.Max).Should().Be(1_000_000m);
     }
 
     [Fact]

@@ -9,7 +9,7 @@ namespace CampusMarket.IntegrationTests;
 public sealed class PriceSuggestionIntegrationTests
 {
     [Fact]
-    public async Task Given_NoComparableSales_When_RequestingPriceSuggestion_Then_ReturnsBaselineRange()
+    public async Task Given_NoLocalSales_When_RequestingPriceSuggestion_Then_ReturnsModelRange()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
 
@@ -25,12 +25,17 @@ public sealed class PriceSuggestionIntegrationTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(1463.00m, body.GetProperty("suggestedPrice").GetDecimal());
-        Assert.Equal(1243.55m, body.GetProperty("min").GetDecimal());
-        Assert.Equal(1682.45m, body.GetProperty("max").GetDecimal());
-        Assert.Equal(219.45m, body.GetProperty("rmse").GetDecimal());
-        Assert.Equal("baseline", body.GetProperty("mode").GetString());
+        var suggestedPrice = body.GetProperty("suggestedPrice").GetDecimal();
+        var min = body.GetProperty("min").GetDecimal();
+        var max = body.GetProperty("max").GetDecimal();
+        var rmse = body.GetProperty("rmse").GetDecimal();
+
+        Assert.Equal("model", body.GetProperty("mode").GetString());
         Assert.Equal(0, body.GetProperty("sampleSize").GetInt32());
+        Assert.True(rmse > 0);
+        Assert.True(min <= suggestedPrice);
+        Assert.True(suggestedPrice <= max);
+        Assert.True(max <= 1_000_000m);
     }
 
     [Fact]
