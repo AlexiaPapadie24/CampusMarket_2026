@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useOutletContext } from "react-router-dom";
-import { confirmSale, deleteListing, getListings, publishListing } from "../api.js";
+import { confirmSale, deleteListing, getListings, publishListing, unpublishListing } from "../api.js";
 import { categoryOf, flyerLook, formatPrice } from "../constants.js";
 import Toast from "../components/Toast.jsx";
 
@@ -13,7 +13,7 @@ const LANES = [
 ];
 
 // T5 — My stall: the current member's listings, with the actions each status allows:
-//   Draft -> Edit, Pin to board (publish), Delete   Active -> Edit, Delete
+//   Draft -> Edit, Pin to board (publish), Delete   Active -> Edit, Take down (back to Draft), Delete
 //   Reserved -> Confirm sale (with SoldPrice)        Sold -> nothing
 // The API checks the rules anyway; the buttons only show what makes sense.
 export default function StallPage() {
@@ -111,6 +111,12 @@ export default function StallPage() {
                                                     <button className="btn btn-small btn-ink" type="button"
                                                             onClick={() => run(listing.id, () => publishListing(listing.id, memberId), "Pinned to the board. Everyone can see it now.")}>
                                                         Pin to board
+                                                    </button>
+                                                )}
+                                                {listing.status === "Active" && (
+                                                    <button className="btn btn-small" type="button"
+                                                            onClick={() => run(listing.id, () => unpublishListing(listing.id, memberId), "Taken down. It is a draft again, only you can see it.")}>
+                                                        Take down
                                                     </button>
                                                 )}
                                                 {(listing.status === "Draft" || listing.status === "Active") && (

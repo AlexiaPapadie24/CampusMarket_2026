@@ -4,8 +4,9 @@ namespace CampusMarket.Api.Features.Listings.GetListings;
 
 /// <summary>
 /// Query string of GET /api/v1/listings, bound with [AsParameters].
-/// Example: /api/v1/listings?category=Laptops&amp;minPrice=100&amp;maxPrice=2000&amp;page=1&amp;pageSize=20
+/// Example: /api/v1/listings?category=Laptops&amp;minPrice=100&amp;maxPrice=2000&amp;search=thinkpad&amp;sort=price&amp;page=1&amp;pageSize=20
 /// With sellerId the seller sees all of their own listings (Draft, Active, Reserved, Sold).
+/// search: part of the title (case does not matter). sort: title (default), price, price-desc or discount.
 /// </summary>
 public sealed record GetListingsRequest(
     Category? Category,
@@ -13,4 +14,6 @@ public sealed record GetListingsRequest(
     decimal? MaxPrice,
     int? Page,
     int? PageSize,
-    Guid? SellerId);
+    Guid? SellerId,
+    string? Search,
+    string? Sort);
