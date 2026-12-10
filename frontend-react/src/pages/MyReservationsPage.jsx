@@ -26,7 +26,7 @@ export default function MyReservationsPage() {
     async function load() {
         if (!memberId) return;
         try {
-            const list = asList(await getMyReservations(memberId));
+            const list = asList(await getMyReservations());
             const ids = [...new Set(list.map((r) => r.listingId))];
             const entries = await Promise.all(ids.map(async (id) => {
                 try { return [id, (await getListing(id)).title]; }
@@ -52,7 +52,7 @@ export default function MyReservationsPage() {
         if (!window.confirm("Cancel this reservation? The listing becomes available to other buyers.")) return;
         setBusyId(reservation.id);
         try {
-            await cancelReservation(reservation.id, memberId);
+            await cancelReservation(reservation.id);
             setToast({ text: "Reservation cancelled.", kind: "" });
         } catch (e) {
             setToast({ text: errorOf(e), kind: "error" });

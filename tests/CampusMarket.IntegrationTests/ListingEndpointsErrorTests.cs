@@ -78,7 +78,7 @@ public sealed class ListingEndpointsErrorTests
     public async Task Given_ReservedListing_When_Updating_Then_ReturnsConflict()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
-        var listingId = await CreateReservedListingAsync(factory.Client, "update");
+        var listingId = await CreateReservedListingAsync(factory, "update");
 
         using var response = await PutListingAsync(factory.Client, listingId, "Too late", askingPrice: 15m);
 
@@ -142,7 +142,7 @@ public sealed class ListingEndpointsErrorTests
     public async Task Given_ReservedListing_When_Deleting_Then_ReturnsConflict()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
-        var listingId = await CreateReservedListingAsync(factory.Client, "delete");
+        var listingId = await CreateReservedListingAsync(factory, "delete");
 
         using var response = await factory.Client.DeleteAsync($"/api/v1/listings/{listingId}");
 
@@ -204,14 +204,14 @@ public sealed class ListingEndpointsErrorTests
     }
 
     // Seller creates and publishes a listing, then a buyer reserves it.
-    private static async Task<Guid> CreateReservedListingAsync(HttpClient client, string prefix)
+    private static async Task<Guid> CreateReservedListingAsync(EfCoreApiFactory factory, string prefix)
     {
-        var sellerId = await CreateMemberAsync(client, "Reserved Seller", $"{prefix}-seller@example.edu");
-        var buyerId = await CreateMemberAsync(client, "Reserved Buyer", $"{prefix}-buyer@example.edu");
-        var listingId = await CreateListingAsync(client, sellerId);
-        await PublishAsync(client, listingId, sellerId);
+        var seller = await factory.CreateMemberAsync("Reserved Seller", $"{prefix}-seller@example.edu");
+        var buyer = await factory.CreateMemberAsync("Reserved Buyer", $"{prefix}-buyer@example.edu");
+        var listingId = await CreateListingAsync(factory.Client, seller.Id);
+        await PublishAsync(factory.Client, listingId, seller.Id);
 
-        using var response = await client.PostAsJsonAsync($"/api/v1/listings/{listingId}/reservations", new { buyerId });
+        using var response = await buyer.Client.PostAsJsonWithCsrfAsync($"/api/v1/listings/{listingId}/reservations", null);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return listingId;
     }
