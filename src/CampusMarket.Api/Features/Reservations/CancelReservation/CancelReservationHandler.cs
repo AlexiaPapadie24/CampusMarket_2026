@@ -29,9 +29,9 @@ public sealed class CancelReservationHandler
             return Result<Reservation>.Failure(reservation.Error!);
 
         if (reservation.Value.BuyerId != command.BuyerId)
-            return Result<Reservation>.Failure(Error.Validation(
-                "Only the buyer who made the reservation can cancel it.",
-                "Reservation.NotOwner"));
+            return Result<Reservation>.Failure(Error.Forbidden(
+                "Reservation.NotOwner",
+                "Only the buyer who made the reservation can cancel it."));
 
         var listing = await _listings.GetByIdAsync(reservation.Value.ListingId, cancellationToken);
         if (!listing.IsSuccess)

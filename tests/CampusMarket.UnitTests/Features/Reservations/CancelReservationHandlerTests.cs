@@ -49,7 +49,7 @@ public class CancelReservationHandlerTests
 
         var result = await Handler().HandleAsync(new CancelReservationCommand(reservation.Id, Guid.NewGuid()));
 
-        ResultAssert.Failed(result, ErrorType.Validation, "Reservation.NotOwner");
+        ResultAssert.Failed(result, ErrorType.Forbidden, "Reservation.NotOwner");
         var storedListing = await _listings.GetByIdAsync(listing.Id);
         (storedListing.Value.Status).Should().Be(ListingStatus.Reserved);
     }

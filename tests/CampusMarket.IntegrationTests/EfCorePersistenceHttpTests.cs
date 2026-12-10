@@ -178,13 +178,13 @@ public sealed class EfCorePersistenceHttpTests
     public async Task Given_DraftAndActiveListings_When_Reserving_Then_RejectsDraftAndPersistsActiveReservation()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
-        var sellerId = await CreateMemberAsync(factory.Client, "Reservation Seller", "reservation-seller@example.edu");
-        var buyerId = await CreateMemberAsync(factory.Client, "Reservation Buyer", "reservation-buyer@example.edu");
-        var listingId = await CreateListingAsync(factory.Client, sellerId, "Reservation Persistence");
+        var seller = await factory.CreateMemberAsync("Reservation Seller", "reservation-seller@example.edu");
+        var buyer = await factory.CreateMemberAsync("Reservation Buyer", "reservation-buyer@example.edu");
+        var listingId = await CreateListingAsync(factory.Client, seller.Id, "Reservation Persistence");
 
-        using (var draftReservationResponse = await factory.Client.PostAsJsonAsync(
+        using (var draftReservationResponse = await buyer.Client.PostAsJsonWithCsrfAsync(
                    $"/api/v1/listings/{listingId}/reservations",
-                   new { buyerId }))
+                   null))
         {
             Assert.Equal(HttpStatusCode.Conflict, draftReservationResponse.StatusCode);
             var errorBody = await draftReservationResponse.Content.ReadFromJsonAsync<JsonElement>();
@@ -202,7 +202,7 @@ public sealed class EfCorePersistenceHttpTests
 
         using (var publishResponse = await factory.Client.PostAsJsonAsync(
                    $"/api/v1/listings/{listingId}/publish",
-                   new { sellerId }))
+                   new { sellerId = seller.Id }))
         {
             Assert.Equal(HttpStatusCode.OK, publishResponse.StatusCode);
             var publishBody = await publishResponse.Content.ReadFromJsonAsync<JsonElement>();
@@ -210,14 +210,14 @@ public sealed class EfCorePersistenceHttpTests
             Assert.Equal("Active", publishBody.GetProperty("status").GetString());
         }
 
-        using var reservationResponse = await factory.Client.PostAsJsonAsync(
+        using var reservationResponse = await buyer.Client.PostAsJsonWithCsrfAsync(
             $"/api/v1/listings/{listingId}/reservations",
-            new { buyerId });
+            null);
         Assert.Equal(HttpStatusCode.Created, reservationResponse.StatusCode);
         var reservationBody = await reservationResponse.Content.ReadFromJsonAsync<JsonElement>();
         var reservationId = reservationBody.GetProperty("id").GetGuid();
         Assert.Equal(listingId, reservationBody.GetProperty("listingId").GetGuid());
-        Assert.Equal(buyerId, reservationBody.GetProperty("buyerId").GetGuid());
+        Assert.Equal(buyer.Id, reservationBody.GetProperty("buyerId").GetGuid());
         Assert.Equal("Active", reservationBody.GetProperty("status").GetString());
 
         await using (var scope = factory.Services.CreateAsyncScope())
@@ -226,7 +226,7 @@ public sealed class EfCorePersistenceHttpTests
             var reservation = await database.Reservations.SingleAsync();
             Assert.Equal(reservationId, reservation.Id);
             Assert.Equal(listingId, reservation.ListingId);
-            Assert.Equal(buyerId, reservation.BuyerId);
+            Assert.Equal(buyer.Id, reservation.BuyerId);
             Assert.Equal(ReservationStatus.Active, reservation.Status);
             Assert.Equal(48, (reservation.ExpiresAt - reservation.CreatedAt).TotalHours);
 
@@ -240,22 +240,22 @@ public sealed class EfCorePersistenceHttpTests
     public async Task Given_ActiveListing_When_ReservingConcurrently_Then_OnlyOneReservationPersists()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
-        var sellerId = await CreateMemberAsync(factory.Client, "Race Seller", "race-seller@example.edu");
-        var firstBuyerId = await CreateMemberAsync(factory.Client, "Race Buyer 1", "race-buyer-1@example.edu");
-        var secondBuyerId = await CreateMemberAsync(factory.Client, "Race Buyer 2", "race-buyer-2@example.edu");
-        var listingId = await CreateListingAsync(factory.Client, sellerId, "Race Listing");
+        var seller = await factory.CreateMemberAsync("Race Seller", "race-seller@example.edu");
+        var firstBuyer = await factory.CreateMemberAsync("Race Buyer 1", "race-buyer-1@example.edu");
+        var secondBuyer = await factory.CreateMemberAsync("Race Buyer 2", "race-buyer-2@example.edu");
+        var listingId = await CreateListingAsync(factory.Client, seller.Id, "Race Listing");
 
         using (var publishResponse = await factory.Client.PostAsJsonAsync(
                    $"/api/v1/listings/{listingId}/publish",
-                   new { sellerId }))
+                   new { sellerId = seller.Id }))
         {
             Assert.Equal(HttpStatusCode.OK, publishResponse.StatusCode);
         }
 
-        var requests = new[] { firstBuyerId, secondBuyerId }
-            .Select(buyerId => factory.Client.PostAsJsonAsync(
+        var requests = new[] { firstBuyer.Client, secondBuyer.Client }
+            .Select(client => client.PostAsJsonWithCsrfAsync(
                 $"/api/v1/listings/{listingId}/reservations",
-                new { buyerId }))
+                null))
             .ToArray();
 
         var responses = await Task.WhenAll(requests);

@@ -5,26 +5,31 @@ using Xunit;
 
 namespace CampusMarket.IntegrationTests;
 
-/// <summary>HTTP tests for GET /members/{id}/reservations and POST /reservations/{id}/cancel.</summary>
+/// <summary>
+/// HTTP tests for the reservation routes: all of them need a signed-in member,
+/// and the member is read from the auth cookie, never from the request body.
+/// </summary>
 public sealed class ReservationEndpointsTests
 {
+    // ---------- GET /me/reservations ----------
+
     [Fact]
-    public async Task Given_UnknownMember_When_GettingReservations_Then_ReturnsNotFound()
+    public async Task Given_NoSession_When_GettingMyReservations_Then_ReturnsUnauthorized()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
 
-        using var response = await factory.Client.GetAsync($"/api/v1/members/{Guid.NewGuid()}/reservations");
+        using var response = await factory.Client.GetAsync("/api/v1/me/reservations");
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]
-    public async Task Given_MemberWithoutReservations_When_GettingReservations_Then_ReturnsEmptyList()
+    public async Task Given_MemberWithoutReservations_When_GettingMyReservations_Then_ReturnsEmptyList()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
-        var memberId = await CreateMemberAsync(factory.Client, "Empty Buyer", "empty-buyer@example.edu");
+        var member = await factory.CreateMemberAsync("Empty Buyer", "empty-buyer@example.edu");
 
-        using var response = await factory.Client.GetAsync($"/api/v1/members/{memberId}/reservations");
+        using var response = await member.Client.GetAsync("/api/v1/me/reservations");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -32,27 +37,96 @@ public sealed class ReservationEndpointsTests
     }
 
     [Fact]
-    public async Task Given_ReservedListing_When_GettingReservations_Then_ReturnsTheReservation()
+    public async Task Given_ReservationOfAnotherMember_When_GettingMyReservations_Then_ReturnsOnlyMine()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
-        var (reservationId, buyerId) = await CreateReservationAsync(factory.Client, "get");
+        var seller = await factory.CreateMemberAsync("Seller", "mine-seller@example.edu");
+        var buyer = await factory.CreateMemberAsync("Buyer", "mine-buyer@example.edu");
+        var stranger = await factory.CreateMemberAsync("Stranger", "mine-stranger@example.edu");
+        var listingId = await CreatePublishedListingAsync(factory.Client, seller.Id);
+        var reservationId = await ReserveAsync(buyer.Client, listingId);
 
-        using var response = await factory.Client.GetAsync($"/api/v1/members/{buyerId}/reservations");
+        using var mine = await buyer.Client.GetAsync("/api/v1/me/reservations");
+        using var theirs = await stranger.Client.GetAsync("/api/v1/me/reservations");
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var mineBody = await mine.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, mineBody.GetArrayLength());
+        Assert.Equal(reservationId, mineBody[0].GetProperty("id").GetGuid());
+        Assert.Equal("Active", mineBody[0].GetProperty("status").GetString());
+        var theirsBody = await theirs.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(0, theirsBody.GetArrayLength());
+    }
+
+    // ---------- POST /listings/{id}/reservations ----------
+
+    [Fact]
+    public async Task Given_NoSession_When_Reserving_Then_ReturnsUnauthorized()
+    {
+        await using var factory = await EfCoreApiFactory.CreateAsync();
+        var seller = await factory.CreateMemberAsync("Seller", "anon-seller@example.edu");
+        var listingId = await CreatePublishedListingAsync(factory.Client, seller.Id);
+
+        using var response = await factory.Client.PostAsJsonWithCsrfAsync(
+            $"/api/v1/listings/{listingId}/reservations", null);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Given_SignedInBuyer_When_Reserving_Then_UsesTheMemberFromTheCookie()
+    {
+        await using var factory = await EfCoreApiFactory.CreateAsync();
+        var seller = await factory.CreateMemberAsync("Seller", "cookie-seller@example.edu");
+        var buyer = await factory.CreateMemberAsync("Buyer", "cookie-buyer@example.edu");
+        var other = await factory.CreateMemberAsync("Other", "cookie-other@example.edu");
+        var listingId = await CreatePublishedListingAsync(factory.Client, seller.Id);
+
+        // A forged buyerId in the body must be ignored.
+        using var response = await buyer.Client.PostAsJsonWithCsrfAsync(
+            $"/api/v1/listings/{listingId}/reservations", new { buyerId = other.Id });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(1, body.GetArrayLength());
-        Assert.Equal(reservationId, body[0].GetProperty("id").GetGuid());
-        Assert.Equal("Active", body[0].GetProperty("status").GetString());
+        Assert.Equal(buyer.Id, body.GetProperty("buyerId").GetGuid());
+    }
+
+    [Fact]
+    public async Task Given_SellerOfTheListing_When_Reserving_Then_IsRejected()
+    {
+        await using var factory = await EfCoreApiFactory.CreateAsync();
+        var seller = await factory.CreateMemberAsync("Seller", "own-seller@example.edu");
+        var listingId = await CreatePublishedListingAsync(factory.Client, seller.Id);
+
+        using var response = await seller.Client.PostAsJsonWithCsrfAsync(
+            $"/api/v1/listings/{listingId}/reservations", null);
+
+        Assert.False(response.IsSuccessStatusCode);
+    }
+
+    // ---------- POST /reservations/{id}/cancel ----------
+
+    [Fact]
+    public async Task Given_NoSession_When_Cancelling_Then_ReturnsUnauthorized()
+    {
+        await using var factory = await EfCoreApiFactory.CreateAsync();
+
+        using var response = await factory.Client.PostAsJsonWithCsrfAsync(
+            $"/api/v1/reservations/{Guid.NewGuid()}/cancel", null);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]
     public async Task Given_ActiveReservation_When_BuyerCancels_Then_ReturnsOkAndCancelled()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
-        var (reservationId, buyerId) = await CreateReservationAsync(factory.Client, "cancel");
+        var seller = await factory.CreateMemberAsync("Seller", "cancel-seller@example.edu");
+        var buyer = await factory.CreateMemberAsync("Buyer", "cancel-buyer@example.edu");
+        var listingId = await CreatePublishedListingAsync(factory.Client, seller.Id);
+        var reservationId = await ReserveAsync(buyer.Client, listingId);
 
-        using var response = await PostCancelAsync(factory.Client, reservationId, buyerId);
+        using var response = await buyer.Client.PostAsJsonWithCsrfAsync(
+            $"/api/v1/reservations/{reservationId}/cancel", null);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -63,53 +137,51 @@ public sealed class ReservationEndpointsTests
     public async Task Given_UnknownReservation_When_Cancelling_Then_ReturnsNotFound()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
+        var buyer = await factory.CreateMemberAsync("Buyer", "unknown-buyer@example.edu");
 
-        using var response = await PostCancelAsync(factory.Client, Guid.NewGuid(), Guid.NewGuid());
+        using var response = await buyer.Client.PostAsJsonWithCsrfAsync(
+            $"/api/v1/reservations/{Guid.NewGuid()}/cancel", null);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]
-    public async Task Given_OtherBuyer_When_Cancelling_Then_ReturnsBadRequest()
+    public async Task Given_ReservationOfAnotherBuyer_When_Cancelling_Then_ReturnsForbidden()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
-        var (reservationId, _) = await CreateReservationAsync(factory.Client, "other");
+        var seller = await factory.CreateMemberAsync("Seller", "other-seller@example.edu");
+        var buyer = await factory.CreateMemberAsync("Buyer", "other-buyer@example.edu");
+        var intruder = await factory.CreateMemberAsync("Intruder", "other-intruder@example.edu");
+        var listingId = await CreatePublishedListingAsync(factory.Client, seller.Id);
+        var reservationId = await ReserveAsync(buyer.Client, listingId);
 
-        using var response = await PostCancelAsync(factory.Client, reservationId, Guid.NewGuid());
+        using var response = await intruder.Client.PostAsJsonWithCsrfAsync(
+            $"/api/v1/reservations/{reservationId}/cancel", null);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [Fact]
     public async Task Given_AlreadyCancelled_When_CancellingAgain_Then_ReturnsConflict()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
-        var (reservationId, buyerId) = await CreateReservationAsync(factory.Client, "twice");
-        (await PostCancelAsync(factory.Client, reservationId, buyerId)).Dispose();
+        var seller = await factory.CreateMemberAsync("Seller", "twice-seller@example.edu");
+        var buyer = await factory.CreateMemberAsync("Buyer", "twice-buyer@example.edu");
+        var listingId = await CreatePublishedListingAsync(factory.Client, seller.Id);
+        var reservationId = await ReserveAsync(buyer.Client, listingId);
+        (await buyer.Client.PostAsJsonWithCsrfAsync($"/api/v1/reservations/{reservationId}/cancel", null)).Dispose();
 
-        using var response = await PostCancelAsync(factory.Client, reservationId, buyerId);
+        using var response = await buyer.Client.PostAsJsonWithCsrfAsync(
+            $"/api/v1/reservations/{reservationId}/cancel", null);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
     // ---------- helpers ----------
 
-    private static Task<HttpResponseMessage> PostCancelAsync(HttpClient client, Guid reservationId, Guid buyerId)
-        => client.PostAsJsonAsync($"/api/v1/reservations/{reservationId}/cancel", new { buyerId });
-
-    private static async Task<Guid> CreateMemberAsync(HttpClient client, string name, string email)
+    // Listings are still created and published with the seller id in the body (not part of this change).
+    private static async Task<Guid> CreatePublishedListingAsync(HttpClient client, Guid sellerId)
     {
-        using var response = await client.PostAsJsonAsync("/api/v1/members", new { name, email });
-        response.EnsureSuccessStatusCode();
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        return body.GetProperty("id").GetGuid();
-    }
-
-    private static async Task<(Guid ReservationId, Guid BuyerId)> CreateReservationAsync(HttpClient client, string prefix)
-    {
-        var sellerId = await CreateMemberAsync(client, prefix + " Seller", prefix + "-seller@example.edu");
-        var buyerId = await CreateMemberAsync(client, prefix + " Buyer", prefix + "-buyer@example.edu");
-
         using var created = await client.PostAsJsonAsync("/api/v1/listings", new
         {
             sellerId,
@@ -120,16 +192,19 @@ public sealed class ReservationEndpointsTests
             askingPrice = 100m,
             ageInMonths = 12
         });
-        created.EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var listingId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
 
         using var published = await client.PostAsJsonAsync($"/api/v1/listings/{listingId}/publish", new { sellerId });
-        published.EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+        return listingId;
+    }
 
-        using var reserved = await client.PostAsJsonAsync($"/api/v1/listings/{listingId}/reservations", new { buyerId });
-        reserved.EnsureSuccessStatusCode();
-        var reservationId = (await reserved.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
-
-        return (reservationId, buyerId);
+    private static async Task<Guid> ReserveAsync(HttpClient signedInBuyer, Guid listingId)
+    {
+        using var response = await signedInBuyer.PostAsJsonWithCsrfAsync(
+            $"/api/v1/listings/{listingId}/reservations", null);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
     }
 }
