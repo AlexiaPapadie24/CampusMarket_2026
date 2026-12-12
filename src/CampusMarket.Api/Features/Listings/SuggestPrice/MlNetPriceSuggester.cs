@@ -9,7 +9,7 @@ namespace CampusMarket.Api.Features.Listings.SuggestPrice;
 /// <summary>
 /// Loads the FastTree model produced by tools/CampusMarket.ModelTrainer at API startup. If the
 /// artifact is missing or invalid, the suggester returns <c>null</c> and the API falls back to the
-/// deterministic baseline instead of failing.
+/// comparable/formula fallback instead of failing.
 /// </summary>
 public sealed class MlNetPriceSuggester : IPriceSuggester, IDisposable
 {
@@ -36,7 +36,7 @@ public sealed class MlNetPriceSuggester : IPriceSuggester, IDisposable
             configuration["PriceModel:ModelPath"] ?? "Models/price-model.zip");
         if (modelPath is null)
         {
-            logger.LogWarning("ML.NET price model not found; the API will use the deterministic baseline.");
+            logger.LogWarning("ML.NET price model not found; the API will use the fallback.");
             return;
         }
 
@@ -72,16 +72,23 @@ public sealed class MlNetPriceSuggester : IPriceSuggester, IDisposable
             Condition = condition.ToString(),
             AgeInMonths = ageInMonths,
             ListPrice = (float)Math.Clamp(listPrice, 0m, MaxPrice)
-        };
+        }.WithDerivedFeatures();
 
         PriceModelOutput output;
         lock (_gate)
             output = _predictionEngine.Predict(input);
 
-        if (!float.IsFinite(output.PredictedPrice))
+        // New artifacts learn log(1 + sold price); older/raw artifacts are still supported.
+        var predictedPrice = string.Equals(
+            _metadata?.TargetTransform,
+            PriceModelMetadata.RawTarget,
+            StringComparison.OrdinalIgnoreCase)
+            ? output.PredictedLogPrice
+            : (float)(Math.Exp(output.PredictedLogPrice) - 1d);
+        if (!float.IsFinite(predictedPrice))
             return null;
 
-        var suggestedPrice = Math.Clamp((decimal)output.PredictedPrice, 0m, MaxPrice);
+        var suggestedPrice = Math.Clamp((decimal)predictedPrice, 0m, MaxPrice);
         var rmse = Math.Clamp(_metadata?.Rmse ?? suggestedPrice * DefaultErrorRatio, 1m, MaxPrice);
         return new PriceSuggestion(suggestedPrice, rmse);
     }

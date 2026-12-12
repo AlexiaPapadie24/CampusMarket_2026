@@ -16,4 +16,13 @@ public sealed record PriceModelMetadata(
     decimal BaselineMae,
     decimal BaselineRmse,
     decimal BaselineRSquared,
-    bool BeatsBaseline);
+    bool BeatsBaseline,
+    string TargetTransform = PriceModelMetadata.LogTarget,
+    int RealSalesRows = 0,
+    int BootstrapRows = 0,
+    string BestParameters = "",
+    decimal ValidationMae = 0m)
+{
+    public const string LogTarget = "log1p";
+    public const string RawTarget = "raw";
+}

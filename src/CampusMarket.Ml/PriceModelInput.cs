@@ -22,4 +22,28 @@ public sealed class PriceModelInput
 
     [LoadColumn(4)]
     public float SoldPrice { get; set; }
+
+    /// <summary>
+    /// Derived feature: category and condition together. It lets the trees learn that, for example,
+    /// a worn laptop and a worn textbook depreciate differently.
+    /// </summary>
+    public string CategoryCondition { get; set; } = string.Empty;
+
+    /// <summary>Derived feature: log(1 + age). It reduces the long tail of very old items.</summary>
+    public float LogAgeInMonths { get; set; }
+
+    /// <summary>Derived feature: log(1 + list price). It handles the wide price range across categories.</summary>
+    public float LogListPrice { get; set; }
+
+    /// <summary>
+    /// Label used for training: log(1 + <see cref="SoldPrice"/>). Prices are positive and skewed, so
+    /// the model learns in log space and the API converts the score back with exp(score) - 1.
+    /// </summary>
+    public float LogSoldPrice { get; set; }
+
+    /// <summary>
+    /// Training weight. Real sold listings get a higher weight than bootstrap data when both are
+    /// combined. It is ignored at prediction time.
+    /// </summary>
+    public float Weight { get; set; } = 1f;
 }

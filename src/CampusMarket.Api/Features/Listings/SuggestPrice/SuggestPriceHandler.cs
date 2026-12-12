@@ -6,10 +6,11 @@ using CampusMarket.Api.Domain.Listings;
 namespace CampusMarket.Api.Features.Listings.SuggestPrice;
 
 /// <summary>
-/// Price suggester. It first asks the ML.NET model loaded at startup. When the model is not
-/// available, it falls back to sold prices for the category, then active asking prices, and finally
-/// a deterministic formula based on the original price, condition and age. Comparable prices are
-/// adjusted to the requested condition, so changing the condition always changes the suggestion.
+/// Price suggester. It first asks the ML.NET model loaded at startup; that model is trained on
+/// sold listings. When the model is not available, it falls back to real comparable sold prices,
+/// then active asking prices, and finally a deterministic formula based on the original price,
+/// condition and age. All comparable prices are adjusted to the requested condition, so changing
+/// the condition always changes the suggestion.
 /// </summary>
 public sealed class SuggestPriceHandler : IQueryHandler<SuggestPriceQuery, SuggestPriceResponse>
 {
@@ -43,58 +44,52 @@ public sealed class SuggestPriceHandler : IQueryHandler<SuggestPriceQuery, Sugge
 
         if (modelSuggestion is not null)
         {
-            var modelPrice = Round(Math.Clamp(modelSuggestion.SuggestedPrice, 0m, MaxPrice));
-            var modelRmse = Round(Math.Clamp(modelSuggestion.Rmse, 1m, MaxPrice));
+            var modelPrice = Math.Clamp(modelSuggestion.SuggestedPrice, 0m, MaxPrice);
+            var modelRmse = Math.Clamp(modelSuggestion.Rmse, 1m, MaxPrice);
 
-            return Result<SuggestPriceResponse>.Success(new SuggestPriceResponse(
-                modelPrice,
-                Round(Math.Max(0m, modelPrice - modelRmse)),
-                Round(Math.Min(MaxPrice, modelPrice + modelRmse)),
-                modelRmse,
-                ModelMode,
-                0));
+            return Result<SuggestPriceResponse>.Success(
+                CreateResponse(modelPrice, modelRmse, ModelMode, 0));
         }
 
+        // The model is unavailable: use real sales, then active asking prices, then the formula.
         var all = await _listings.GetAllAsync(cancellationToken);
+        var comparable = ComparableSalesEstimator.Estimate(
+            all,
+            query.Category,
+            query.Condition,
+            query.AgeInMonths,
+            query.OriginalPrice);
 
-        var soldPrices = all
-            .Where(l => l.Category == query.Category && l.Status == ListingStatus.Sold && l.SoldPrice is not null)
-            .Select(l => l.SoldPrice!.Amount)
+        if (comparable is not null)
+        {
+            var comparableRmse = comparable.SampleSize > 1
+                ? comparable.StandardDeviation
+                : comparable.Price * DefaultErrorRatio;
+
+            return Result<SuggestPriceResponse>.Success(
+                CreateResponse(comparable.Price, comparableRmse, BaselineMode, comparable.SampleSize));
+        }
+
+        var activePrices = all
+            .Where(listing => listing.Category == query.Category && listing.Status == ListingStatus.Active)
+            .Select(listing => Math.Min(
+                MaxPrice,
+                ComparableSalesEstimator.AdjustForCondition(
+                    listing.AskingPrice.Amount,
+                    listing.Condition,
+                    query.Condition)))
             .ToList();
 
-        var comparablePrices = soldPrices.Count > 0
-            ? soldPrices
-            : all
-                .Where(l => l.Category == query.Category && l.Status == ListingStatus.Active)
-                .Select(l => l.AskingPrice.Amount)
-                .ToList();
-
-        var sampleSize = comparablePrices.Count;
-        var conditionAdjustment = ConditionAdjustment(query.Condition);
-        var adjustedComparablePrices = comparablePrices
-            .Select(price => Math.Min(MaxPrice, price * conditionAdjustment))
-            .ToList();
-
-        var marketAverage = sampleSize > 0 ? adjustedComparablePrices.Average() : 0m;
+        var sampleSize = activePrices.Count;
         var suggestedPrice = sampleSize > 0
-            ? marketAverage
+            ? activePrices.Average()
             : EstimateFromOriginalPrice(query.OriginalPrice, query.Condition, query.AgeInMonths);
-
-        var errorBaseline = sampleSize > 0 ? marketAverage : suggestedPrice;
         var rmse = sampleSize > 1
-            ? StandardDeviation(adjustedComparablePrices, marketAverage)
-            : errorBaseline * DefaultErrorRatio;
+            ? StandardDeviation(activePrices, suggestedPrice)
+            : suggestedPrice * DefaultErrorRatio;
 
-        suggestedPrice = Round(suggestedPrice);
-        rmse = Round(Math.Max(rmse, 1m));
-
-        return Result<SuggestPriceResponse>.Success(new SuggestPriceResponse(
-            suggestedPrice,
-            Round(Math.Max(0m, suggestedPrice - rmse)),
-            Round(Math.Min(MaxPrice, suggestedPrice + rmse)),
-            rmse,
-            BaselineMode,
-            sampleSize));
+        return Result<SuggestPriceResponse>.Success(
+            CreateResponse(suggestedPrice, rmse, BaselineMode, sampleSize));
     }
 
     private static List<string> Validate(SuggestPriceQuery query)
@@ -118,18 +113,6 @@ public sealed class SuggestPriceHandler : IQueryHandler<SuggestPriceQuery, Sugge
         return errors;
     }
 
-    /// <summary>
-    /// Comparable prices are adjusted to the requested condition, using <see cref="Condition.Good"/>
-    /// as the reference point. This keeps the condition relevant even when the category already has
-    /// sold or active comparables.
-    /// </summary>
-    private static decimal ConditionAdjustment(Condition condition) => condition switch
-    {
-        Condition.New => 1.15m,
-        Condition.Worn => 0.70m,
-        _ => 1.00m
-    };
-
     private static decimal EstimateFromOriginalPrice(decimal originalPrice, Condition condition, int ageInMonths)
     {
         var conditionFactor = condition switch
@@ -147,6 +130,24 @@ public sealed class SuggestPriceHandler : IQueryHandler<SuggestPriceQuery, Sugge
     {
         var variance = values.Sum(value => (value - mean) * (value - mean)) / values.Count;
         return (decimal)Math.Sqrt((double)variance);
+    }
+
+    private static SuggestPriceResponse CreateResponse(
+        decimal suggestedPrice,
+        decimal rmse,
+        string mode,
+        int sampleSize)
+    {
+        suggestedPrice = Round(Math.Clamp(suggestedPrice, 0m, MaxPrice));
+        rmse = Round(Math.Clamp(rmse, 1m, MaxPrice));
+
+        return new SuggestPriceResponse(
+            suggestedPrice,
+            Round(Math.Max(0m, suggestedPrice - rmse)),
+            Round(Math.Min(MaxPrice, suggestedPrice + rmse)),
+            rmse,
+            mode,
+            sampleSize);
     }
 
     private static decimal Round(decimal value) => decimal.Round(value, 2, MidpointRounding.AwayFromZero);
