@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { suggestPrice } from "../api.js";
+import PriceChat from "../components/PriceChat.jsx";
 import { CATEGORIES, CONDITIONS, formatPrice } from "../constants.js";
 
 const EMPTY_FORM = {
@@ -166,6 +167,8 @@ export default function PriceSuggestionPage() {
                     </div>
                 )}
             </div>
+
+            <PriceChat result={result} />
         </div>
     );
 }

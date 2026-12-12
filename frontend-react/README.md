@@ -33,7 +33,7 @@ Register with your own email to test authentication. The local database is ignor
 | `/board/:id` | T4 – details of one listing | `GET /api/v1/listings/{id}` |
 | `/stall` | T5 – my listings in 4 columns (Draft, Active, Reserved, Sold): edit, publish, delete, confirm sale | `GET /listings?sellerId=`, `POST …/publish`, `DELETE`, `POST …/confirm-sale` |
 | `/flyer`, `/flyer/:id` | T5 – create a draft / edit, with a live preview | `POST /api/v1/listings`, `PUT /api/v1/listings/{id}` |
-| `/price-suggestion` | T6 – advisory price, range, ±RMSE, ML.NET model trained on sold listings (demo snapshot), with condition/age-aware fallback | `POST /api/v1/listings/price-suggestion` |
+| `/price-suggestion` | T6 – advisory price, range, ±RMSE, ML.NET model trained on sold listings (demo snapshot), with condition/age-aware fallback and a bottom-right price helper popup | `POST /api/v1/listings/price-suggestion` |
 | `/messages` | Inbox, conversations and unread counts | `GET /api/v1/messages/conversations`, `GET/POST /api/v1/listings/{id}/messages`, `POST /api/v1/messages/conversations/{listingId}/{otherMemberId}/read` |
 | `/register`, `/login` | Member account creation and sign-in | `/api/v1/auth/register`, `/api/v1/auth/login` |
 | `/confirm-email`, `/recover-password` | Email confirmation and password recovery | `/api/v1/auth/confirm-email`, `/api/v1/auth/forgot-password`, `/api/v1/auth/reset-password` |
@@ -44,6 +44,8 @@ Register with your own email to test authentication. The local database is ignor
 - `src/auth/AuthContext.jsx` – current account session
 - `src/components/Layout.jsx` – masthead, account controls, and navigation
 - `src/components/Flyer.jsx` – one listing drawn as a flyer (used on the board and in the live preview)
+- `src/components/PriceChat.jsx` – bottom-right price-guide helper popup (open/close, messages, quick questions)
+- `src/priceGuideChat.js` – deterministic answers used by the helper; no external chatbot service
 - `src/components/Toast.jsx` – short success / error message
 - `src/pages/*.jsx` – one component per screen (`useState` for data, `useEffect` to load it)
 - `src/styles.css` – all styles
