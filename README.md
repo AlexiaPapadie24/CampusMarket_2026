@@ -608,7 +608,17 @@ All public routes are versioned under `/api/v1`. The prefix is defined once in
 | `POST` | `/api/v1/reservations/{id}/cancel` | CancelReservation | 200 | Buyer session + CSRF |
 | `POST` | `/api/v1/listings/{id}/confirm-sale` | ConfirmSale | 200 | Owner session + CSRF |
 | `GET` | `/api/v1/me/reservations` | GetMyReservations | 200 | Member session |
+| `POST` | `/api/v1/listings/{id}/offers` | MakeOffer | 201 | Member session + CSRF (amount below the asking price) |
+| `POST` | `/api/v1/offers/{id}/accept` | RespondToOffer | 200 | The side whose turn it is + CSRF (reserves the listing for the buyer) |
+| `POST` | `/api/v1/offers/{id}/reject` | RespondToOffer | 200 | Seller, or the buyer withdrawing a pending offer + CSRF |
+| `POST` | `/api/v1/offers/{id}/counter` | RespondToOffer | 200 | Seller + CSRF (between the offer and the asking price) |
+| `GET` | `/api/v1/me/offers` | GetMyOffers | 200 | Member session (offers as buyer and as seller) |
 | `POST` | `/api/v1/listings/price-suggestion` | SuggestPrice (ML.NET + baseline fallback) | 200 | Public |
+
+**Price offers.** A buyer offers less than the asking price; the seller accepts, declines or counters once;
+the buyer then accepts or declines the counter. Accepting reuses the ReserveListing slice, so the listing is
+reserved for the buyer (same 48 h and 3-reservation rules) and the other open offers on it are closed.
+The agreed price pre-fills "Sold for" in My stall.
 
 The API uses a deny-by-default policy for business routes: listing and reservation writes require
 an authenticated member cookie, and the seller/buyer identity is read from `ClaimTypes.NameIdentifier`.

@@ -27,7 +27,8 @@ internal sealed class EfDatabaseInitializer : IHostedService
             ["AspNetUserRoles"] = ["UserId", "RoleId"],
             ["AspNetUserTokens"] = ["UserId", "LoginProvider", "Name", "Value"],
             ["AspNetRoleClaims"] = ["Id", "RoleId", "ClaimType", "ClaimValue"],
-            ["Messages"] = ["Id", "ListingId", "SenderId", "RecipientId", "Body", "SentAt"]
+            ["Messages"] = ["Id", "ListingId", "SenderId", "RecipientId", "Body", "SentAt"],
+            ["Offers"] = ["Id", "ListingId", "BuyerId", "SellerId", "Amount", "CounterAmount", "Status", "CreatedAt", "UpdatedAt"]
         };
 
     private readonly IServiceScopeFactory _scopeFactory;
@@ -71,6 +72,8 @@ internal sealed class EfDatabaseInitializer : IHostedService
             var existingSchemaTables = CoreTables.Concat(IdentityTables.Where(tables.Contains)).ToList();
             if (tables.Contains("Messages"))
                 existingSchemaTables.Add("Messages");
+            if (tables.Contains("Offers"))
+                existingSchemaTables.Add("Offers");
 
             foreach (var tableName in existingSchemaTables)
             {
@@ -106,6 +109,9 @@ internal sealed class EfDatabaseInitializer : IHostedService
                 if (await HasColumnAsync(connection, "Messages", "ReadAt", cancellationToken))
                     appliedMigrations.Add(FindMigration(migrations, "AddMessageReadAt"));
             }
+
+            if (tables.Contains("Offers"))
+                appliedMigrations.Add(FindMigration(migrations, "AddOffers"));
 
             var productVersion = database.Model.GetProductVersion()
                 ?? throw new InvalidOperationException("EF Core did not provide its product version.");

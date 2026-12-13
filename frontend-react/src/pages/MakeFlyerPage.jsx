@@ -3,6 +3,7 @@ import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { createListing, getListing, updateListing } from "../api.js";
 import { CATEGORIES, CONDITIONS } from "../constants.js";
 import Flyer from "../components/Flyer.jsx";
+import SuggestedPrice from "../components/SuggestedPrice.jsx";
 
 const EMPTY_FORM = { title: "", category: "Textbooks", condition: "Good", originalPrice: "", askingPrice: "", ageInMonths: "" };
 
@@ -88,6 +89,7 @@ export default function MakeFlyerPage() {
                 {error && <p className="form-error" role="alert">{error}</p>}
 
                 <FlyerFields form={form} onChange={change} />
+                <SuggestedPrice form={form} onUse={(price) => change("askingPrice", price)} />
 
                 <div className="maker-actions">
                     <button className="btn btn-ink" type="submit" disabled={saving}>{saveLabel(saving, isEdit)}</button>
