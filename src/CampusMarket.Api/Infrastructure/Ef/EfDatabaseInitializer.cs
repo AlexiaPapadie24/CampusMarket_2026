@@ -147,15 +147,24 @@ internal sealed class EfDatabaseInitializer : IHostedService
         CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
-        command.CommandText = $"PRAGMA table_info(\"{tableName}\")";
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        while (await reader.ReadAsync(cancellationToken))
-        {
-            if (string.Equals(reader.GetString(1), columnName, StringComparison.OrdinalIgnoreCase))
-                return true;
-        }
+        command.CommandText = """
+            SELECT 1
+            FROM pragma_table_info(@tableName)
+            WHERE name = @columnName
+            LIMIT 1;
+            """;
 
-        return false;
+        var tableParameter = command.CreateParameter();
+        tableParameter.ParameterName = "@tableName";
+        tableParameter.Value = tableName;
+        command.Parameters.Add(tableParameter);
+
+        var columnParameter = command.CreateParameter();
+        columnParameter.ParameterName = "@columnName";
+        columnParameter.Value = columnName;
+        command.Parameters.Add(columnParameter);
+
+        return await command.ExecuteScalarAsync(cancellationToken) is not null;
     }
 
     private static string FindMigration(IEnumerable<string> migrations, string name)
