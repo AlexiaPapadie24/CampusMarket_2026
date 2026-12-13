@@ -28,7 +28,7 @@ jobs:
           cache-dependency-path: frontend-react/package-lock.json
 
       - name: Install exact dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts  # no install scripts from dependencies (Sonar githubactions:S6505)
 
       - name: Lint (ESLint)
         run: npm run lint
