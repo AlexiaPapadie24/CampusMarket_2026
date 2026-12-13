@@ -2,6 +2,7 @@ const EMAIL_DELIVERY_ERROR = "The email could not be sent. Check the Brevo setti
 const CONFIRMATION_HINT = "Confirm your email to activate your account.";
 
 export function getConfirmationRouteState(search, state = {}) {
+    state ??= {};
     const query = new URLSearchParams(search);
     const email = state.email || query.get("email") || "";
     const token = state.token || query.get("token") || "";
