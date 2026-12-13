@@ -69,7 +69,7 @@ export default function MakeFlyerPage() {
         try {
             const body = toRequestBody(form);
             if (isEdit) await updateListing(id, body);
-            else await createListing({ ...body, sellerId: memberId });
+            else await createListing(body);
             navigate("/stall");
         } catch (err) {
             setError(err.message); // e.g. 400 "Asking price must be greater than zero."

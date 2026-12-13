@@ -25,7 +25,7 @@ public class DeleteListingHandlerTests
         var listing = TestData.InStatus(Guid.NewGuid(), status);
         await _listings.AddAsync(listing);
 
-        var result = await _handler.HandleAsync(new DeleteListingCommand(listing.Id));
+        var result = await _handler.HandleAsync(new DeleteListingCommand(listing.Id, listing.SellerId));
 
         (result.IsSuccess).Should().BeTrue();
         var stored = await _listings.GetByIdAsync(listing.Id);
@@ -34,13 +34,26 @@ public class DeleteListingHandlerTests
     }
 
     [Fact]
+    public async Task Given_DeleteListing_When_CallerIsNotTheOwner_Then_ReturnsForbidden()
+    {
+        var listing = TestData.Draft(Guid.NewGuid());
+        await _listings.AddAsync(listing);
+
+        var result = await _handler.HandleAsync(new DeleteListingCommand(listing.Id, Guid.NewGuid()));
+
+        ResultAssert.Failed(result, ErrorType.Forbidden, "Listing.NotOwner");
+        var stored = await _listings.GetByIdAsync(listing.Id);
+        (stored.IsSuccess).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Given_DeleteListing_When_Handling_Then_ReturnsNotFoundWhenDeletingTwice()
     {
         var listing = TestData.Draft(Guid.NewGuid());
         await _listings.AddAsync(listing);
-        await _handler.HandleAsync(new DeleteListingCommand(listing.Id));
+        await _handler.HandleAsync(new DeleteListingCommand(listing.Id, listing.SellerId));
 
-        var second = await _handler.HandleAsync(new DeleteListingCommand(listing.Id));
+        var second = await _handler.HandleAsync(new DeleteListingCommand(listing.Id, listing.SellerId));
 
         (second.IsSuccess).Should().BeFalse();
         (second.Error!.Type).Should().Be(ErrorType.NotFound);
@@ -50,7 +63,7 @@ public class DeleteListingHandlerTests
     [Fact]
     public async Task Given_DeleteListing_When_Handling_Then_ReturnsNotFoundWhenListingDoesNotExist()
     {
-        var result = await _handler.HandleAsync(new DeleteListingCommand(Guid.NewGuid()));
+        var result = await _handler.HandleAsync(new DeleteListingCommand(Guid.NewGuid(), Guid.NewGuid()));
 
         (result.IsSuccess).Should().BeFalse();
         (result.Error!.Type).Should().Be(ErrorType.NotFound);
@@ -65,7 +78,7 @@ public class DeleteListingHandlerTests
         var listing = TestData.InStatus(Guid.NewGuid(), status);
         await _listings.AddAsync(listing);
 
-        var result = await _handler.HandleAsync(new DeleteListingCommand(listing.Id));
+        var result = await _handler.HandleAsync(new DeleteListingCommand(listing.Id, listing.SellerId));
 
         (result.IsSuccess).Should().BeFalse();
         (result.Error!.Type).Should().Be(ErrorType.Conflict);
@@ -84,7 +97,7 @@ public class DeleteListingHandlerTests
         var failing = new FailingListingRepository(_listings) { DeleteReturnsFalse = true };
         var handler = new DeleteListingHandler(failing, new InMemoryUnitOfWork());
 
-        var result = await handler.HandleAsync(new DeleteListingCommand(listing.Id));
+        var result = await handler.HandleAsync(new DeleteListingCommand(listing.Id, listing.SellerId));
 
         ResultAssert.Failed(result, ErrorType.NotFound, "Listing.NotFound");
     }

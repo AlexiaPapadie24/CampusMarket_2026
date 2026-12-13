@@ -16,7 +16,7 @@ public sealed class MessagesEndpointsTests
         await using var factory = await EfCoreApiFactory.CreateAsync();
         var seller = await factory.CreateMemberAsync("Seller Maria", "seller-chat@example.edu");
         var buyer = await factory.CreateMemberAsync("Buyer Andrei", "buyer-chat@example.edu");
-        var listingId = await CreateListingAsync(factory.Client, seller.Id);
+        var listingId = await CreateListingAsync(seller.Client);
 
         using var send1 = await buyer.Client.PostAsJsonWithCsrfAsync($"/api/v1/listings/{listingId}/messages", new
         {
@@ -83,7 +83,7 @@ public sealed class MessagesEndpointsTests
         await using var factory = await EfCoreApiFactory.CreateAsync();
         var seller = await factory.CreateMemberAsync("Seller Two", "seller2-chat@example.edu");
         var buyer = await factory.CreateMemberAsync("Buyer Two", "buyer2-chat@example.edu");
-        var listingId = await CreateListingAsync(factory.Client, seller.Id);
+        var listingId = await CreateListingAsync(seller.Client);
 
         using var response = await buyer.Client.PostAsJsonWithCsrfAsync($"/api/v1/listings/{listingId}/messages", new
         {
@@ -176,11 +176,10 @@ public sealed class MessagesEndpointsTests
         }
     }
 
-    private static async Task<Guid> CreateListingAsync(HttpClient client, Guid sellerId)
+    private static async Task<Guid> CreateListingAsync(HttpClient client)
     {
-        using var response = await client.PostAsJsonAsync("/api/v1/listings", new
+        using var response = await client.PostAsJsonWithCsrfAsync("/api/v1/listings", new
         {
-            sellerId,
             title = "Manual Fizica",
             category = "Textbooks",
             condition = "Good",

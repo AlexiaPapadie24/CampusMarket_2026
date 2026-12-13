@@ -27,6 +27,11 @@ public sealed class UpdateListingHandler : ICommandHandler<UpdateListingCommand,
         if (!listing.IsSuccess)
             return Result<UpdateListingResponse>.Failure(listing.Error!);
 
+        if (listing.Value.SellerId != command.SellerId)
+            return Result<UpdateListingResponse>.Failure(Error.Forbidden(
+                "Listing.NotOwner",
+                "Only the owner of the listing can edit it."));
+
         var askingPrice = Money.Create(command.AskingPrice);
         if (!askingPrice.IsSuccess)
             return Result<UpdateListingResponse>.Failure(askingPrice.Error!);

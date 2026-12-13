@@ -10,13 +10,11 @@ public static class ConfirmSaleEndpoint
     // POST /api/v1/listings/{id}/confirm-sale
     public static RouteGroupBuilder MapConfirmSaleEndpoint(this RouteGroupBuilder group)
     {
-        group.MapPost("{id:guid}/confirm-sale", HandleAsync)
-            .RequireAuthorization()                        // only a signed-in member
-            .AddEndpointFilter<AntiforgeryEndpointFilter>(); // and only with a valid CSRF token
+        group.MapPost("{id:guid}/confirm-sale", HandleAsync).AddEndpointFilter<AntiforgeryEndpointFilter>();
         return group;
     }
 
-    private static async Task<Results<UnauthorizedHttpResult, Ok<ListingResponse>, BadRequest<ErrorPayload>, JsonHttpResult<ErrorPayload>, NotFound<ErrorPayload>, Conflict<ErrorPayload>>>
+    private static async Task<Results<Ok<ListingResponse>, BadRequest<ErrorPayload>, JsonHttpResult<ErrorPayload>, NotFound<ErrorPayload>, Conflict<ErrorPayload>, UnauthorizedHttpResult>>
         HandleAsync(
             Guid id,
             ConfirmSaleRequest request,
@@ -24,7 +22,6 @@ public static class ConfirmSaleEndpoint
             ICommandHandler<ConfirmSaleCommand, ListingResponse> handler,
             CancellationToken cancellationToken)
     {
-        // The seller is the signed-in member (from the auth cookie), never a value sent by the client.
         if (!context.User.TryGetMemberId(out var sellerId))
             return TypedResults.Unauthorized();
 

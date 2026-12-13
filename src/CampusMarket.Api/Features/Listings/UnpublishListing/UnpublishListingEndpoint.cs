@@ -10,20 +10,17 @@ public static class UnpublishListingEndpoint
     // POST /api/v1/listings/{id}/unpublish — takes the flyer down from the board (Active -> Draft)
     public static RouteGroupBuilder MapUnpublishListingEndpoint(this RouteGroupBuilder group)
     {
-        group.MapPost("{id:guid}/unpublish", HandleAsync)
-            .RequireAuthorization()                        // only a signed-in member
-            .AddEndpointFilter<AntiforgeryEndpointFilter>(); // and only with a valid CSRF token
+        group.MapPost("{id:guid}/unpublish", HandleAsync).AddEndpointFilter<AntiforgeryEndpointFilter>();
         return group;
     }
 
-    private static async Task<Results<UnauthorizedHttpResult, Ok<UnpublishListingResponse>, BadRequest<ErrorPayload>, JsonHttpResult<ErrorPayload>, NotFound<ErrorPayload>, Conflict<ErrorPayload>>>
+    private static async Task<Results<Ok<UnpublishListingResponse>, BadRequest<ErrorPayload>, JsonHttpResult<ErrorPayload>, NotFound<ErrorPayload>, Conflict<ErrorPayload>, UnauthorizedHttpResult>>
         HandleAsync(
             Guid id,
             HttpContext context,
             ICommandHandler<UnpublishListingCommand, UnpublishListingResponse> handler,
             CancellationToken cancellationToken)
     {
-        // The seller is the signed-in member (from the auth cookie), never a value sent by the client.
         if (!context.User.TryGetMemberId(out var sellerId))
             return TypedResults.Unauthorized();
 

@@ -10,20 +10,17 @@ public static class PublishListingEndpoint
     // POST /api/v1/listings/{id}/publish
     public static RouteGroupBuilder MapPublishListingEndpoint(this RouteGroupBuilder group)
     {
-        group.MapPost("{id:guid}/publish", HandleAsync)
-            .RequireAuthorization()                        // only a signed-in member
-            .AddEndpointFilter<AntiforgeryEndpointFilter>(); // and only with a valid CSRF token
+        group.MapPost("{id:guid}/publish", HandleAsync).AddEndpointFilter<AntiforgeryEndpointFilter>();
         return group;
     }
 
-    private static async Task<Results<UnauthorizedHttpResult, Ok<ListingResponse>, BadRequest<ErrorPayload>, JsonHttpResult<ErrorPayload>, NotFound<ErrorPayload>, Conflict<ErrorPayload>>>
+    private static async Task<Results<Ok<ListingResponse>, BadRequest<ErrorPayload>, JsonHttpResult<ErrorPayload>, NotFound<ErrorPayload>, Conflict<ErrorPayload>, UnauthorizedHttpResult>>
         HandleAsync(
             Guid id,
             HttpContext context,
             ICommandHandler<PublishListingCommand, ListingResponse> handler,
             CancellationToken cancellationToken)
     {
-        // The seller is the signed-in member (from the auth cookie), never a value sent by the client.
         if (!context.User.TryGetMemberId(out var sellerId))
             return TypedResults.Unauthorized();
 

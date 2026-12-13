@@ -20,6 +20,7 @@ public class UpdateListingHandlerTests
     private static UpdateListingCommand CommandFor(Listing listing, string title = "Updated title")
         => new(
             listing.Id,
+            listing.SellerId,
             title,
             Category.Laptops,
             Condition.Worn,
@@ -58,6 +59,20 @@ public class UpdateListingHandlerTests
     }
 
     [Fact]
+    public async Task Given_UpdateListing_When_CallerIsNotTheOwner_Then_ReturnsForbidden()
+    {
+        var listing = TestData.Draft(Guid.NewGuid());
+        await _listings.AddAsync(listing);
+
+        var command = CommandFor(listing) with { SellerId = Guid.NewGuid() };
+        var result = await _handler.HandleAsync(command);
+
+        ResultAssert.Failed(result, ErrorType.Forbidden, "Listing.NotOwner");
+        var stored = await _listings.GetByIdAsync(listing.Id);
+        (stored.Value.Title).Should().Be(listing.Title);
+    }
+
+    [Fact]
     public async Task Given_UpdateListing_When_Handling_Then_UpdatesActiveListing()
     {
         var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Active);
@@ -74,7 +89,7 @@ public class UpdateListingHandlerTests
     public async Task Given_UpdateListing_When_Handling_Then_ReturnsNotFoundWhenListingDoesNotExist()
     {
         var command = new UpdateListingCommand(
-            Guid.NewGuid(), "Title", Category.Other, Condition.Good, 10m, 20m, 1);
+            Guid.NewGuid(), Guid.NewGuid(), "Title", Category.Other, Condition.Good, 10m, 20m, 1);
 
         var result = await _handler.HandleAsync(command);
 
@@ -89,7 +104,7 @@ public class UpdateListingHandlerTests
         var listing = TestData.Draft(Guid.NewGuid());
         await _listings.AddAsync(listing);
         var command = new UpdateListingCommand(
-            listing.Id, "", Category.Textbooks, Condition.Good, -1m, 0m, -5);
+            listing.Id, listing.SellerId, "", Category.Textbooks, Condition.Good, -1m, 0m, -5);
 
         var result = await _handler.HandleAsync(command);
 
@@ -123,7 +138,7 @@ public class UpdateListingHandlerTests
         var listing = TestData.Draft(Guid.NewGuid());
         await _listings.AddAsync(listing);
         var command = new UpdateListingCommand(
-            listing.Id, "Title", Category.Other, Condition.Good,
+            listing.Id, listing.SellerId, "Title", Category.Other, Condition.Good,
             AskingPrice: 1_000_001m, OriginalPrice: 10m, AgeInMonths: 1);
 
         var result = await _handler.HandleAsync(command);
@@ -137,7 +152,7 @@ public class UpdateListingHandlerTests
         var listing = TestData.Draft(Guid.NewGuid());
         await _listings.AddAsync(listing);
         var command = new UpdateListingCommand(
-            listing.Id, "Title", Category.Other, Condition.Good,
+            listing.Id, listing.SellerId, "Title", Category.Other, Condition.Good,
             AskingPrice: 10m, OriginalPrice: 1_000_001m, AgeInMonths: 1);
 
         var result = await _handler.HandleAsync(command);

@@ -29,7 +29,7 @@ export default function App() {
                         <Route path="/confirm-email" element={<ConfirmEmailPage />} />
                         <Route path="/recover-password" element={<PasswordRecoveryPage />} />
                         <Route path="/messages" element={<RequireAuth message="Sign in to view your messages."><MessagesPage /></RequireAuth>} />
-                        <Route path="/stall" element={<StallPage />} />
+                        <Route path="/stall" element={<RequireAuth message="Sign in to manage your stall."><StallPage /></RequireAuth>} />
                         <Route path="/price-suggestion" element={<PriceSuggestionPage />} />
                         <Route path="/reservations" element={<RequireAuth><MyReservationsPage /></RequireAuth>} />
                         <Route path="/flyer" element={<RequireAuth><MakeFlyerPage /></RequireAuth>} />

@@ -28,7 +28,9 @@ const READ_METHODS = ["GET", "HEAD", "OPTIONS"];
 // Every call that changes data also sends an anti-forgery (CSRF) token in the X-CSRF-TOKEN header.
 async function request(method, path, body) {
     const options = { method, headers: {}, credentials: "include" };
-    if (!READ_METHODS.includes(method.toUpperCase())) {
+    // Price suggestion is a public calculation, not a state-changing write, so it needs no token.
+    const needsCsrf = !READ_METHODS.includes(method.toUpperCase()) && path !== "/listings/price-suggestion";
+    if (needsCsrf) {
         options.headers["X-CSRF-TOKEN"] = await getCsrfToken();
     }
     if (body !== undefined) {

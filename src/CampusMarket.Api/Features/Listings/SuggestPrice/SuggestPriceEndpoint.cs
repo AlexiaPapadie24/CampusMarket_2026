@@ -9,7 +9,7 @@ public static class SuggestPriceEndpoint
     // POST /api/v1/listings/price-suggestion
     public static RouteGroupBuilder MapSuggestPriceEndpoint(this RouteGroupBuilder group)
     {
-        group.MapPost("price-suggestion", HandleAsync);
+        group.MapPost("price-suggestion", HandleAsync).AllowAnonymous();
         return group;
     }
 

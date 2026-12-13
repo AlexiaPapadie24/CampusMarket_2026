@@ -19,7 +19,9 @@ public static class ListingsEndpoints
 {
     public static IEndpointRouteBuilder MapListingsEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup(ApiRoutes.For("/listings"));
+        var group = app.MapGroup(ApiRoutes.For("/listings"))
+            .WithTags("Listings")
+            .RequireAuthorization();
 
         group.MapCreateListingEndpoint();   // POST   /api/v1/listings
         group.MapGetListingsEndpoint();     // GET    /api/v1/listings

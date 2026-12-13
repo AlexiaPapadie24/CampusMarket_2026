@@ -1,4 +1,5 @@
 using CampusMarket.Api.Common;
+using CampusMarket.Api.Features.Auth;
 using CampusMarket.Api.Features.Members.CreateMember;
 using CampusMarket.Api.Features.Members.DeleteMember;
 using CampusMarket.Api.Features.Members.GetMemberById;
@@ -20,7 +21,8 @@ public static class MembersEndpoints
 
         var managementGroup = app.MapGroup(ApiRoutes.For("/members"))
             .WithTags("Members")
-            .RequireAuthorization("MemberManagement");
+            .RequireAuthorization("MemberManagement")
+            .AddEndpointFilter<AntiforgeryEndpointFilter>();
 
         group.MapGetMembersEndpoint();     // GET /api/v1/members (public names only)
         group.MapGetMemberByIdEndpoint();  // GET /api/v1/members/{id} (public profile)
