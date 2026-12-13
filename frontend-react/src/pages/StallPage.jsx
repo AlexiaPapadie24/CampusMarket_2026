@@ -4,6 +4,8 @@ import { confirmSale, deleteListing, getListings, publishListing, unpublishListi
 import { categoryOf, flyerLook, formatPrice } from "../constants.js";
 import Toast from "../components/Toast.jsx";
 
+const REFRESH_MS = 5000;
+
 // The four columns follow the listing lifecycle: Draft -> Active -> Reserved -> Sold.
 const LANES = [
     { status: "Draft", title: "Drafts", hint: "Only you can see these.", color: "var(--ink-soft)" },
@@ -36,6 +38,19 @@ export default function StallPage() {
         setListings([]);
         void load(); // load() shows its own errors
     }, [load]);
+
+    // A buyer can reserve one of my flyers at any moment (from another account),
+    // so the stall reloads every few seconds and when I come back to this tab.
+    useEffect(() => {
+        if (!memberId) return undefined;
+        const timer = setInterval(() => void load(), REFRESH_MS);
+        const onFocus = () => void load();
+        window.addEventListener("focus", onFocus);
+        return () => {
+            clearInterval(timer);
+            window.removeEventListener("focus", onFocus);
+        };
+    }, [memberId, load]);
 
     // Runs one action, shows the API error (400/403/404/409) or a success message, then reloads.
     async function run(id, action, successText) {
