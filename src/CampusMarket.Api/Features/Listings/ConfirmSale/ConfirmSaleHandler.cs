@@ -1,5 +1,6 @@
 using CampusMarket.Api.Common;
 using CampusMarket.Api.Common.Cqrs;
+using CampusMarket.Api.Domain;
 using CampusMarket.Api.Domain.Listings;
 using CampusMarket.Api.Domain.Reservations;
 using CampusMarket.Api.Domain.ValueObjects;
@@ -52,45 +53,48 @@ public sealed class ConfirmSaleHandler : ICommandHandler<ConfirmSaleCommand, Con
         // R6 — a reservation older than 48h has expired: release the listing and refuse the sale.
         var now = _timeProvider.GetUtcNow();
         if (!reservation.Value.IsActive(now))
-        {
-            var expired = listing.Value.ExpireReservation(reservation.Value, now);
-            if (!expired.IsSuccess)
-                return Result<ConfirmSaleResponse>.Failure(expired.Error!);
-
-            var expiredReservation = await _reservations.UpdateAsync(reservation.Value, cancellationToken);
-            if (!expiredReservation.IsSuccess)
-                return Result<ConfirmSaleResponse>.Failure(expiredReservation.Error!);
-
-            var releasedListing = await _listings.UpdateAsync(listing.Value, cancellationToken);
-            if (!releasedListing.IsSuccess)
-                return Result<ConfirmSaleResponse>.Failure(releasedListing.Error!);
-
-            var cleanupSaved = await _unitOfWork.SaveChangesAsync(cancellationToken);
-            if (!cleanupSaved.IsSuccess)
-                return Result<ConfirmSaleResponse>.Failure(cleanupSaved.Error!);
-
-            return Result<ConfirmSaleResponse>.Failure(Error.Conflict(
-                "Reservation.Expired",
-                "The reservation has expired, so the sale cannot be confirmed."));
-        }
+            return await ReleaseExpiredAsync(listing.Value, reservation.Value, now, cancellationToken);
 
         // The domain completes the reservation and marks the listing as Sold.
         var sold = listing.Value.MarkSold(reservation.Value, soldPrice.Value);
         if (!sold.IsSuccess)
             return Result<ConfirmSaleResponse>.Failure(sold.Error!);
 
-        var reservationUpdated = await _reservations.UpdateAsync(reservation.Value, cancellationToken);
-        if (!reservationUpdated.IsSuccess)
-            return Result<ConfirmSaleResponse>.Failure(reservationUpdated.Error!);
-
-        var listingUpdated = await _listings.UpdateAsync(listing.Value, cancellationToken);
-        if (!listingUpdated.IsSuccess)
-            return Result<ConfirmSaleResponse>.Failure(listingUpdated.Error!);
-
-        var saved = await _unitOfWork.SaveChangesAsync(cancellationToken);
+        var saved = await SaveAsync(listing.Value, reservation.Value, cancellationToken);
         if (!saved.IsSuccess)
             return Result<ConfirmSaleResponse>.Failure(saved.Error!);
 
         return Result<ConfirmSaleResponse>.Success(ConfirmSaleResponse.FromDomain(listing.Value));
+    }
+
+    // The reservation expired: the domain releases the listing, we save that, then refuse the sale.
+    private async Task<Result<ConfirmSaleResponse>> ReleaseExpiredAsync(
+        Listing listing, Reservation reservation, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var expired = listing.ExpireReservation(reservation, now);
+        if (!expired.IsSuccess)
+            return Result<ConfirmSaleResponse>.Failure(expired.Error!);
+
+        var saved = await SaveAsync(listing, reservation, cancellationToken);
+        if (!saved.IsSuccess)
+            return Result<ConfirmSaleResponse>.Failure(saved.Error!);
+
+        return Result<ConfirmSaleResponse>.Failure(Error.Conflict(
+            "Reservation.Expired",
+            "The reservation has expired, so the sale cannot be confirmed."));
+    }
+
+    // Saves the reservation and the listing together (one unit of work).
+    private async Task<Result> SaveAsync(Listing listing, Reservation reservation, CancellationToken cancellationToken)
+    {
+        var reservationUpdated = await _reservations.UpdateAsync(reservation, cancellationToken);
+        if (!reservationUpdated.IsSuccess)
+            return reservationUpdated;
+
+        var listingUpdated = await _listings.UpdateAsync(listing, cancellationToken);
+        if (!listingUpdated.IsSuccess)
+            return listingUpdated;
+
+        return await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 }

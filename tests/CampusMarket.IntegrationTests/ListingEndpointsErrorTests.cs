@@ -86,14 +86,27 @@ public sealed class ListingEndpointsErrorTests
     }
 
     // ---------- PublishListing ----------
+    // The seller is the signed-in member (auth cookie), so these requests use a member's own client.
+
+    [Fact]
+    public async Task Given_NoSession_When_Publishing_Then_ReturnsUnauthorized()
+    {
+        await using var factory = await EfCoreApiFactory.CreateAsync();
+        var seller = await factory.CreateMemberAsync("Publish Seller", "publish-anon@example.edu");
+        var listingId = await CreateListingAsync(factory.Client, seller.Id);
+
+        using var response = await factory.Client.PostAsJsonWithCsrfAsync($"/api/v1/listings/{listingId}/publish", null);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
 
     [Fact]
     public async Task Given_UnknownListing_When_Publishing_Then_ReturnsNotFound()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
+        var seller = await factory.CreateMemberAsync("Publish Seller", "publish-unknown@example.edu");
 
-        using var response = await factory.Client.PostAsJsonAsync(
-            $"/api/v1/listings/{Guid.NewGuid()}/publish", new { sellerId = Guid.NewGuid() });
+        using var response = await seller.Client.PostAsJsonWithCsrfAsync($"/api/v1/listings/{Guid.NewGuid()}/publish", null);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -102,12 +115,11 @@ public sealed class ListingEndpointsErrorTests
     public async Task Given_AnotherMember_When_Publishing_Then_ReturnsForbidden()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
-        var sellerId = await CreateMemberAsync(factory.Client, "Publish Seller", "publish-seller@example.edu");
-        var otherId = await CreateMemberAsync(factory.Client, "Other Member", "publish-other@example.edu");
-        var listingId = await CreateListingAsync(factory.Client, sellerId);
+        var seller = await factory.CreateMemberAsync("Publish Seller", "publish-seller@example.edu");
+        var other = await factory.CreateMemberAsync("Other Member", "publish-other@example.edu");
+        var listingId = await CreateListingAsync(factory.Client, seller.Id);
 
-        using var response = await factory.Client.PostAsJsonAsync(
-            $"/api/v1/listings/{listingId}/publish", new { sellerId = otherId });
+        using var response = await other.Client.PostAsJsonWithCsrfAsync($"/api/v1/listings/{listingId}/publish", null);
 
         await AssertErrorAsync(response, HttpStatusCode.Forbidden, "Listing.NotOwner");
     }
@@ -116,12 +128,11 @@ public sealed class ListingEndpointsErrorTests
     public async Task Given_ActiveListing_When_PublishingAgain_Then_ReturnsBadRequest()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
-        var sellerId = await CreateMemberAsync(factory.Client, "Publish Seller", "publish-twice@example.edu");
-        var listingId = await CreateListingAsync(factory.Client, sellerId);
-        await PublishAsync(factory.Client, listingId, sellerId);
+        var seller = await factory.CreateMemberAsync("Publish Seller", "publish-twice@example.edu");
+        var listingId = await CreateListingAsync(factory.Client, seller.Id);
+        await PublishAsync(seller.Client, listingId);
 
-        using var response = await factory.Client.PostAsJsonAsync(
-            $"/api/v1/listings/{listingId}/publish", new { sellerId });
+        using var response = await seller.Client.PostAsJsonWithCsrfAsync($"/api/v1/listings/{listingId}/publish", null);
 
         await AssertErrorAsync(response, HttpStatusCode.BadRequest, "Listing.NotDraft");
     }
@@ -197,9 +208,9 @@ public sealed class ListingEndpointsErrorTests
         return body.GetProperty("id").GetGuid();
     }
 
-    private static async Task PublishAsync(HttpClient client, Guid listingId, Guid sellerId)
+    private static async Task PublishAsync(HttpClient signedInSeller, Guid listingId)
     {
-        using var response = await client.PostAsJsonAsync($"/api/v1/listings/{listingId}/publish", new { sellerId });
+        using var response = await signedInSeller.PostAsJsonWithCsrfAsync($"/api/v1/listings/{listingId}/publish", null);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
@@ -209,7 +220,7 @@ public sealed class ListingEndpointsErrorTests
         var seller = await factory.CreateMemberAsync("Reserved Seller", $"{prefix}-seller@example.edu");
         var buyer = await factory.CreateMemberAsync("Reserved Buyer", $"{prefix}-buyer@example.edu");
         var listingId = await CreateListingAsync(factory.Client, seller.Id);
-        await PublishAsync(factory.Client, listingId, seller.Id);
+        await PublishAsync(seller.Client, listingId);
 
         using var response = await buyer.Client.PostAsJsonWithCsrfAsync($"/api/v1/listings/{listingId}/reservations", null);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);

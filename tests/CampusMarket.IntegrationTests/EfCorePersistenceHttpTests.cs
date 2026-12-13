@@ -200,9 +200,9 @@ public sealed class EfCorePersistenceHttpTests
             Assert.Equal(1, draft.Version);
         }
 
-        using (var publishResponse = await factory.Client.PostAsJsonAsync(
+        using (var publishResponse = await seller.Client.PostAsJsonWithCsrfAsync(
                    $"/api/v1/listings/{listingId}/publish",
-                   new { sellerId = seller.Id }))
+                   null))
         {
             Assert.Equal(HttpStatusCode.OK, publishResponse.StatusCode);
             var publishBody = await publishResponse.Content.ReadFromJsonAsync<JsonElement>();
@@ -245,9 +245,9 @@ public sealed class EfCorePersistenceHttpTests
         var secondBuyer = await factory.CreateMemberAsync("Race Buyer 2", "race-buyer-2@example.edu");
         var listingId = await CreateListingAsync(factory.Client, seller.Id, "Race Listing");
 
-        using (var publishResponse = await factory.Client.PostAsJsonAsync(
+        using (var publishResponse = await seller.Client.PostAsJsonWithCsrfAsync(
                    $"/api/v1/listings/{listingId}/publish",
-                   new { sellerId = seller.Id }))
+                   null))
         {
             Assert.Equal(HttpStatusCode.OK, publishResponse.StatusCode);
         }

@@ -1,3 +1,4 @@
+using CampusMarket.Api.Common;
 using CampusMarket.Api.Common.Cqrs;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -15,12 +16,26 @@ public static class GetListingsEndpoint
         return group;
     }
 
-    // The handler cannot fail: an empty page is still a valid answer, so the only response is 200.
-    private static async Task<Ok<GetListingsResponse>> HandleAsync(
+    // The board is public. With sellerId the answer also holds drafts, so only that seller,
+    // signed in, may ask for it: no session -> 401, another member -> 403.
+    // The handler itself cannot fail: an empty page is still a valid answer.
+    private static async Task<Results<Ok<GetListingsResponse>, UnauthorizedHttpResult, JsonHttpResult<ErrorPayload>>> HandleAsync(
         [AsParameters] GetListingsRequest request,
+        HttpContext context,
         IQueryHandler<GetListingsQuery, GetListingsResponse> handler,
         CancellationToken cancellationToken)
     {
+        if (request.SellerId is not null)
+        {
+            if (!context.User.TryGetMemberId(out var memberId))
+                return TypedResults.Unauthorized();
+
+            if (memberId != request.SellerId)
+                return TypedResults.Json(
+                    new ErrorPayload("Listing.NotOwner", "You can only see the full stall of your own listings."),
+                    statusCode: StatusCodes.Status403Forbidden);
+        }
+
         var query = new GetListingsQuery(
             request.Category,
             request.MinPrice,

@@ -12,17 +12,14 @@ const LANES = [
     { status: "Sold", title: "Sold", hint: "Done. Nice one.", color: "var(--ink)" }
 ];
 
-// T5 — My stall: the current member's listings, with the actions each status allows:
+// T5 — My stall: the signed-in member's listings, with the actions each status allows:
 //   Draft -> Edit, Pin to board (publish), Delete   Active -> Edit, Take down (back to Draft), Delete
 //   Reserved -> Confirm sale (with SoldPrice)        Sold -> nothing
-// The API checks the rules anyway; the buttons only show what makes sense.
+// The API knows the seller from the auth cookie and checks the rules anyway; the buttons only show what makes sense.
 export default function StallPage() {
     const { memberId } = useOutletContext();
-    const navigate = useNavigate();
-
     const [listings, setListings] = useState([]);
-    const [soldPrices, setSoldPrices] = useState({}); // listingId -> price typed for "Confirm sale"
-    const [moved, setMoved] = useState(null);           // the card that just changed column (gets the pin animation)
+    const [moved, setMoved] = useState(null); // the card that just changed column (gets the pin animation)
     const [toast, setToast] = useState({ text: "", kind: "" });
 
     async function load() {
@@ -52,17 +49,12 @@ export default function StallPage() {
         await load();
     }
 
-    function submitSale(e, listing) {
-        e.preventDefault();
-        const price = Number(soldPrices[listing.id] ?? listing.askingPrice);
-        void run(listing.id, () => confirmSale(listing.id, memberId, price), "Sale confirmed.");
-    }
-
     if (!memberId) {
         return (
             <div className="empty-note">
-                <h2>Who are you?</h2>
-                <p>Pick your name in the "You are" note at the top to see the flyers you are selling.</p>
+                <h2>Sign in first</h2>
+                <p>Your stall shows the flyers you are selling, so we need to know who you are.</p>
+                <Link to="/login" className="btn btn-ink">Sign in</Link>
             </div>
         );
     }
@@ -78,74 +70,96 @@ export default function StallPage() {
             </div>
 
             <div className="lanes">
-                {LANES.map((lane, index) => {
-                    const items = listings.filter((l) => l.status === lane.status);
-                    return (
-                        <div key={lane.status} className="lane" style={{ "--lc": lane.color }}>
-                            <h3>
-                                <span className="lane-name"><span className="step">{index + 1}</span>{lane.title}</span>
-                                <small>{items.length}</small>
-                            </h3>
-                            <p>{lane.hint}</p>
-
-                            <div className="lane-list">
-                                {items.length === 0 && <div className="nothing">Nothing here yet</div>}
-
-                                {items.map((listing) => {
-                                    const category = categoryOf(listing.category);
-                                    return (
-                                        <article key={listing.id}
-                                                 className={"mini" + (listing.id === moved ? " arrived" : "")}
-                                                 style={{ "--c": category.ink, "--tilt": flyerLook(listing.id).tilt }}>
-                                            <h4>{listing.title}</h4>
-                                            <div className="row">
-                                                <span>{category.label}, {listing.condition}</span>
-                                                <b>{formatPrice(listing.askingPrice)}</b>
-                                            </div>
-
-                                            <div className="acts">
-                                                {(listing.status === "Draft" || listing.status === "Active") && (
-                                                    <button className="btn btn-small" type="button" onClick={() => navigate("/flyer/" + listing.id)}>Edit</button>
-                                                )}
-                                                {listing.status === "Draft" && (
-                                                    <button className="btn btn-small btn-ink" type="button"
-                                                            onClick={() => run(listing.id, () => publishListing(listing.id, memberId), "Pinned to the board. Everyone can see it now.")}>
-                                                        Pin to board
-                                                    </button>
-                                                )}
-                                                {listing.status === "Active" && (
-                                                    <button className="btn btn-small" type="button"
-                                                            onClick={() => run(listing.id, () => unpublishListing(listing.id, memberId), "Taken down. It is a draft again, only you can see it.")}>
-                                                        Take down
-                                                    </button>
-                                                )}
-                                                {(listing.status === "Draft" || listing.status === "Active") && (
-                                                    <button className="btn btn-small btn-danger" type="button"
-                                                            onClick={() => run(listing.id, () => deleteListing(listing.id), "Deleted.")}>
-                                                        Delete
-                                                    </button>
-                                                )}
-                                                {listing.status === "Reserved" && (
-                                                    <form className="sale" onSubmit={(e) => submitSale(e, listing)}>
-                                                        <label htmlFor={"sold-" + listing.id}>Sold for (lei)
-                                                            <input id={"sold-" + listing.id} type="number" min="0" step="0.01"
-                                                                   value={soldPrices[listing.id] ?? listing.askingPrice}
-                                                                   onChange={(e) => setSoldPrices({ ...soldPrices, [listing.id]: e.target.value })} />
-                                                        </label>
-                                                        <button className="btn btn-small btn-ink" type="submit">Confirm sale</button>
-                                                    </form>
-                                                )}
-                                            </div>
-                                        </article>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    );
-                })}
+                {LANES.map((lane, index) => (
+                    <Lane key={lane.status} lane={lane} step={index + 1} moved={moved} run={run}
+                          items={listings.filter((l) => l.status === lane.status)} />
+                ))}
             </div>
 
             <Toast text={toast.text} kind={toast.kind} onDone={() => setToast({ text: "", kind: "" })} />
         </section>
+    );
+}
+
+// One column of the stall.
+function Lane({ lane, step, items, moved, run }) {
+    return (
+        <div className="lane" style={{ "--lc": lane.color }}>
+            <h3>
+                <span className="lane-name"><span className="step">{step}</span>{lane.title}</span>
+                <small>{items.length}</small>
+            </h3>
+            <p>{lane.hint}</p>
+
+            <div className="lane-list">
+                {items.length === 0 && <div className="nothing">Nothing here yet</div>}
+                {items.map((listing) => (
+                    <StallCard key={listing.id} listing={listing} arrived={listing.id === moved} run={run} />
+                ))}
+            </div>
+        </div>
+    );
+}
+
+// One small card with the buttons its status allows.
+function StallCard({ listing, arrived, run }) {
+    const navigate = useNavigate();
+    const category = categoryOf(listing.category);
+    const editable = listing.status === "Draft" || listing.status === "Active";
+
+    return (
+        <article className={"mini" + (arrived ? " arrived" : "")}
+                 style={{ "--c": category.ink, "--tilt": flyerLook(listing.id).tilt }}>
+            <h4>{listing.title}</h4>
+            <div className="row">
+                <span>{category.label}, {listing.condition}</span>
+                <b>{formatPrice(listing.askingPrice)}</b>
+            </div>
+
+            <div className="acts">
+                {editable && (
+                    <button className="btn btn-small" type="button" onClick={() => navigate("/flyer/" + listing.id)}>Edit</button>
+                )}
+                {listing.status === "Draft" && (
+                    <button className="btn btn-small btn-ink" type="button"
+                            onClick={() => run(listing.id, () => publishListing(listing.id), "Pinned to the board. Everyone can see it now.")}>
+                        Pin to board
+                    </button>
+                )}
+                {listing.status === "Active" && (
+                    <button className="btn btn-small" type="button"
+                            onClick={() => run(listing.id, () => unpublishListing(listing.id), "Taken down. It is a draft again, only you can see it.")}>
+                        Take down
+                    </button>
+                )}
+                {editable && (
+                    <button className="btn btn-small btn-danger" type="button"
+                            onClick={() => run(listing.id, () => deleteListing(listing.id), "Deleted.")}>
+                        Delete
+                    </button>
+                )}
+                {listing.status === "Reserved" && <SaleForm listing={listing} run={run} />}
+            </div>
+        </article>
+    );
+}
+
+// "Sold for" + "Confirm sale" for a reserved listing. The price starts at the asking price.
+function SaleForm({ listing, run }) {
+    const [price, setPrice] = useState(String(listing.askingPrice));
+
+    function submit(e) {
+        e.preventDefault();
+        void run(listing.id, () => confirmSale(listing.id, Number(price)), "Sale confirmed.");
+    }
+
+    return (
+        <form className="sale" onSubmit={submit}>
+            <label htmlFor={"sold-" + listing.id}>Sold for (lei)
+                <input id={"sold-" + listing.id} type="number" min="0" step="0.01"
+                       value={price} onChange={(e) => setPrice(e.target.value)} />
+            </label>
+            <button className="btn btn-small btn-ink" type="submit">Confirm sale</button>
+        </form>
     );
 }

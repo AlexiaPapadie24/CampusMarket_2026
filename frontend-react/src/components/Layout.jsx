@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { getMembers, getMessageConversations } from "../api.js";
+import MainNav from "./MainNav.jsx";
 
 export default function Layout() {
     const { member, loading, authError, signOut } = useAuth();
@@ -88,23 +89,7 @@ export default function Layout() {
                     )}
                 </div>
 
-                <nav className="tabs" aria-label="Screens">
-                    <NavLink to="/board" className="tab">The board</NavLink>
-                    <NavLink to="/stall" className="tab">My stall</NavLink>
-                    {member && (
-                        <NavLink to="/messages" className="tab">
-                            Messages
-                            {unreadMessageCount > 0 && (
-                                <span className="message-badge" aria-label={`${unreadMessageCount} unread messages`}>
-                                    {unreadMessageCount}
-                                </span>
-                            )}
-                        </NavLink>
-                    )}
-                    <NavLink to="/price-suggestion" className="tab">Price guide</NavLink>
-                    <NavLink to="/reservations" className="tab">My reservations</NavLink>
-                    <NavLink to="/flyer" className="tab">Make a flyer</NavLink>
-                </nav>
+                <MainNav member={member} unreadMessageCount={unreadMessageCount} />
             </header>
 
             <main>

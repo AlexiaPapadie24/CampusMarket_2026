@@ -48,6 +48,26 @@ button, input, select { font: inherit; color: inherit; }
 .tab .count { font-family: var(--body); font-size: .85rem; font-weight: 700; vertical-align: middle; margin-left: 6px; background: var(--ink); color: var(--paper); border-radius: 999px; padding: 1px 8px; }
 .message-badge { display: inline-flex; min-width: 1.35rem; height: 1.35rem; align-items: center; justify-content: center; margin-left: 7px; padding: 0 5px; border-radius: 999px; background: var(--red); color: white; font: 700 .78rem/1 var(--body); vertical-align: middle; }
 
+/* Screen tabs; on a phone they fold into a hamburger "Menu" button (components/MainNav.jsx) */
+.main-nav { grid-column: 1 / -1; }
+.menu-toggle { display: none; }
+@media (max-width: 760px) {
+    .main-nav { border-bottom: 3px solid var(--ink); padding-bottom: 12px; }
+    .menu-toggle {
+        display: inline-flex; align-items: center; gap: 10px; margin-top: 4px; padding: 9px 16px 7px; cursor: pointer;
+        font-family: var(--display); font-weight: 900; font-size: 1.3rem; text-transform: uppercase;
+        color: var(--ink); background: var(--paper); border: 3px solid var(--ink); border-radius: 10px; }
+    .menu-icon { display: inline-grid; gap: 4px; width: 22px; }
+    .menu-icon span { display: block; height: 3px; background: var(--ink); border-radius: 2px; transition: transform .2s ease, opacity .2s ease; }
+    .menu-toggle[aria-expanded="true"] .menu-icon span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+    .menu-toggle[aria-expanded="true"] .menu-icon span:nth-child(2) { opacity: 0; }
+    .menu-toggle[aria-expanded="true"] .menu-icon span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+    .tabs { display: none; }
+    .tabs.open { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; border-bottom: 0; overflow: visible; }
+    .tabs.open .tab { margin: 0; padding: 11px 14px 9px; font-size: 1.25rem; border: 3px solid var(--ink); border-radius: 8px; white-space: normal; }
+    .tabs.open .tab.active { background: var(--paper); border-left-width: 12px; }
+}
+
 main { padding: 0 clamp(16px, 4vw, 48px) 80px; }
 .view { padding-top: 26px; }
 .view[hidden] { display: none; }

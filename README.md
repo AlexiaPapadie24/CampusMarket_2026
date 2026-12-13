@@ -393,7 +393,7 @@ flowchart LR
 | **Actor** | Seller |
 | **Precondition** | The listing is `Draft` and belongs to the seller. |
 | **Main flow** | The listing becomes `Active` and visible to buyers. |
-| **Alternative flows** | Not a draft → `400`. Not the owner → `403`. |
+| **Alternative flows** | No session → `401`. Not a draft → `400`. Not the owner → `403`. |
 
 #### UC5 — Browse listings
 | | |
@@ -436,7 +436,7 @@ flowchart LR
 | **Actor** | Seller |
 | **Precondition** | The listing is `Reserved` with an active reservation. |
 | **Main flow** | The listing becomes `Sold` and `SoldPrice` is recorded. The reservation becomes `Completed`. |
-| **Alternative flows** | Not the owner → `403`. Reservation expired → `409`. |
+| **Alternative flows** | No session → `401`. Not the owner → `403`. Reservation expired → `409`. |
 
 #### UC10 — View my reservations
 | | |
@@ -597,24 +597,24 @@ All public routes are versioned under `/api/v1`. The prefix is defined once in
 | `PUT` | `/api/v1/members/{id}` | UpdateMember | 200 | Admin role required |
 | `DELETE` | `/api/v1/members/{id}` | DeleteMember | 204 | Admin role required |
 | `POST` | `/api/v1/listings` | CreateListing | 201 | Implemented |
-| `GET` | `/api/v1/listings?category=&minPrice=&maxPrice=&search=&sort=&page=&pageSize=&sellerId=` | GetListings | 200 | Implemented (`sort`: `title`, `price`, `price-desc`, `discount`) |
+| `GET` | `/api/v1/listings?category=&minPrice=&maxPrice=&search=&sort=&page=&pageSize=&sellerId=` | GetListings | 200 | Public board (`sort`: `title`, `price`, `price-desc`, `discount`). With `sellerId` (own stall, drafts included): signed-in seller only, else 401/403 |
 | `GET` | `/api/v1/listings/{id}` | GetListingById | 200 | Implemented |
 | `PUT` | `/api/v1/listings/{id}` | UpdateListing | 200 | Implemented |
 | `DELETE` | `/api/v1/listings/{id}` | DeleteListing | 204 | Implemented |
-| `POST` | `/api/v1/listings/{id}/publish` | PublishListing | 200 | Implemented |
-| `POST` | `/api/v1/listings/{id}/unpublish` | UnpublishListing | 200 | Implemented (Active → Draft) |
+| `POST` | `/api/v1/listings/{id}/publish` | PublishListing | 200 | Signed-in seller (cookie) + CSRF; 401 without a session |
+| `POST` | `/api/v1/listings/{id}/unpublish` | UnpublishListing | 200 | Active → Draft. Signed-in seller (cookie) + CSRF; 401 without a session |
 | `POST` | `/api/v1/listings/{id}/reservations` | ReserveListing | 201 | Implemented |
 
 Auth state-changing requests require a request token from `GET /api/v1/auth/csrf` in the
 `X-CSRF-TOKEN` header. Confirmation and password-reset links are sent through Brevo's transactional
 email API; tokens are not returned by the API or shown in the UI. The Brevo API key belongs in .NET
 User Secrets or environment variables, never in `appsettings.json`. After email confirmation, the API
-starts a cookie session. Listing and reservation routes are intentionally unchanged and do not yet
-require the member auth cookie.
+starts a cookie session. Publish, unpublish and confirm-sale take the seller from that cookie (never from the
+request body) and need the `X-CSRF-TOKEN` header too, like the reservation routes.
 The schema is initialized with `EnsureCreated`; an existing SQLite file created before Identity
 was added will need a planned schema migration or a fresh database before it can store accounts.
 | `POST` | `/api/v1/reservations/{id}/cancel` | CancelReservation | 200 | Planned |
-| `POST` | `/api/v1/listings/{id}/confirm-sale` | ConfirmSale | 200 | Implemented |
+| `POST` | `/api/v1/listings/{id}/confirm-sale` | ConfirmSale | 200 | Body `{ soldPrice }`. Signed-in seller (cookie) + CSRF; 401 without a session |
 | `GET` | `/api/v1/members/{id}/reservations` | GetMyReservations | 200 | Planned |
 | `POST` | `/api/v1/listings/price-suggestion` | SuggestPrice (ML.NET + baseline fallback) | 200 | Implemented |
 

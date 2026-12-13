@@ -43,7 +43,7 @@ public sealed class ReservationEndpointsTests
         var seller = await factory.CreateMemberAsync("Seller", "mine-seller@example.edu");
         var buyer = await factory.CreateMemberAsync("Buyer", "mine-buyer@example.edu");
         var stranger = await factory.CreateMemberAsync("Stranger", "mine-stranger@example.edu");
-        var listingId = await CreatePublishedListingAsync(factory.Client, seller.Id);
+        var listingId = await CreatePublishedListingAsync(seller.Client, seller.Id);
         var reservationId = await ReserveAsync(buyer.Client, listingId);
 
         using var mine = await buyer.Client.GetAsync("/api/v1/me/reservations");
@@ -64,7 +64,7 @@ public sealed class ReservationEndpointsTests
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
         var seller = await factory.CreateMemberAsync("Seller", "anon-seller@example.edu");
-        var listingId = await CreatePublishedListingAsync(factory.Client, seller.Id);
+        var listingId = await CreatePublishedListingAsync(seller.Client, seller.Id);
 
         using var response = await factory.Client.PostAsJsonWithCsrfAsync(
             $"/api/v1/listings/{listingId}/reservations", null);
@@ -79,7 +79,7 @@ public sealed class ReservationEndpointsTests
         var seller = await factory.CreateMemberAsync("Seller", "cookie-seller@example.edu");
         var buyer = await factory.CreateMemberAsync("Buyer", "cookie-buyer@example.edu");
         var other = await factory.CreateMemberAsync("Other", "cookie-other@example.edu");
-        var listingId = await CreatePublishedListingAsync(factory.Client, seller.Id);
+        var listingId = await CreatePublishedListingAsync(seller.Client, seller.Id);
 
         // A forged buyerId in the body must be ignored.
         using var response = await buyer.Client.PostAsJsonWithCsrfAsync(
@@ -95,7 +95,7 @@ public sealed class ReservationEndpointsTests
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
         var seller = await factory.CreateMemberAsync("Seller", "own-seller@example.edu");
-        var listingId = await CreatePublishedListingAsync(factory.Client, seller.Id);
+        var listingId = await CreatePublishedListingAsync(seller.Client, seller.Id);
 
         using var response = await seller.Client.PostAsJsonWithCsrfAsync(
             $"/api/v1/listings/{listingId}/reservations", null);
@@ -122,7 +122,7 @@ public sealed class ReservationEndpointsTests
         await using var factory = await EfCoreApiFactory.CreateAsync();
         var seller = await factory.CreateMemberAsync("Seller", "cancel-seller@example.edu");
         var buyer = await factory.CreateMemberAsync("Buyer", "cancel-buyer@example.edu");
-        var listingId = await CreatePublishedListingAsync(factory.Client, seller.Id);
+        var listingId = await CreatePublishedListingAsync(seller.Client, seller.Id);
         var reservationId = await ReserveAsync(buyer.Client, listingId);
 
         using var response = await buyer.Client.PostAsJsonWithCsrfAsync(
@@ -152,7 +152,7 @@ public sealed class ReservationEndpointsTests
         var seller = await factory.CreateMemberAsync("Seller", "other-seller@example.edu");
         var buyer = await factory.CreateMemberAsync("Buyer", "other-buyer@example.edu");
         var intruder = await factory.CreateMemberAsync("Intruder", "other-intruder@example.edu");
-        var listingId = await CreatePublishedListingAsync(factory.Client, seller.Id);
+        var listingId = await CreatePublishedListingAsync(seller.Client, seller.Id);
         var reservationId = await ReserveAsync(buyer.Client, listingId);
 
         using var response = await intruder.Client.PostAsJsonWithCsrfAsync(
@@ -167,7 +167,7 @@ public sealed class ReservationEndpointsTests
         await using var factory = await EfCoreApiFactory.CreateAsync();
         var seller = await factory.CreateMemberAsync("Seller", "twice-seller@example.edu");
         var buyer = await factory.CreateMemberAsync("Buyer", "twice-buyer@example.edu");
-        var listingId = await CreatePublishedListingAsync(factory.Client, seller.Id);
+        var listingId = await CreatePublishedListingAsync(seller.Client, seller.Id);
         var reservationId = await ReserveAsync(buyer.Client, listingId);
         (await buyer.Client.PostAsJsonWithCsrfAsync($"/api/v1/reservations/{reservationId}/cancel", null)).Dispose();
 
@@ -179,10 +179,10 @@ public sealed class ReservationEndpointsTests
 
     // ---------- helpers ----------
 
-    // Listings are still created and published with the seller id in the body (not part of this change).
-    private static async Task<Guid> CreatePublishedListingAsync(HttpClient client, Guid sellerId)
+    // The listing is created with the seller id in the body, then published by the signed-in seller.
+    private static async Task<Guid> CreatePublishedListingAsync(HttpClient signedInSeller, Guid sellerId)
     {
-        using var created = await client.PostAsJsonAsync("/api/v1/listings", new
+        using var created = await signedInSeller.PostAsJsonAsync("/api/v1/listings", new
         {
             sellerId,
             title = "Calculus book",
@@ -195,7 +195,7 @@ public sealed class ReservationEndpointsTests
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var listingId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
 
-        using var published = await client.PostAsJsonAsync($"/api/v1/listings/{listingId}/publish", new { sellerId });
+        using var published = await signedInSeller.PostAsJsonWithCsrfAsync($"/api/v1/listings/{listingId}/publish", null);
         Assert.Equal(HttpStatusCode.OK, published.StatusCode);
         return listingId;
     }
