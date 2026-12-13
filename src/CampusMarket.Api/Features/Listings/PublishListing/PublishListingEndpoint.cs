@@ -16,11 +16,11 @@ public static class PublishListingEndpoint
         return group;
     }
 
-    private static async Task<Results<UnauthorizedHttpResult, Ok<PublishListingResponse>, BadRequest<ErrorPayload>, JsonHttpResult<ErrorPayload>, NotFound<ErrorPayload>, Conflict<ErrorPayload>>>
+    private static async Task<Results<UnauthorizedHttpResult, Ok<ListingResponse>, BadRequest<ErrorPayload>, JsonHttpResult<ErrorPayload>, NotFound<ErrorPayload>, Conflict<ErrorPayload>>>
         HandleAsync(
             Guid id,
             HttpContext context,
-            ICommandHandler<PublishListingCommand, PublishListingResponse> handler,
+            ICommandHandler<PublishListingCommand, ListingResponse> handler,
             CancellationToken cancellationToken)
     {
         // The seller is the signed-in member (from the auth cookie), never a value sent by the client.

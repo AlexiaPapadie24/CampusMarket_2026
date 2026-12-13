@@ -53,7 +53,7 @@ export default function MakeFlyerPage() {
         getListing(id)
             .then((listing) => setForm(toForm(listing)))
             .catch((e) => setError(e.message));
-    }, [id]);
+    }, [id, isEdit]);
 
     const change = (field, value) => setForm({ ...form, [field]: value });
 

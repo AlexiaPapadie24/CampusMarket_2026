@@ -8,7 +8,7 @@ using CampusMarket.Api.Infrastructure;
 
 namespace CampusMarket.Api.Features.Listings.ConfirmSale;
 
-public sealed class ConfirmSaleHandler : ICommandHandler<ConfirmSaleCommand, ConfirmSaleResponse>
+public sealed class ConfirmSaleHandler : ICommandHandler<ConfirmSaleCommand, ListingResponse>
 {
     private readonly IListingRepository _listings;
     private readonly IReservationRepository _reservations;
@@ -27,26 +27,26 @@ public sealed class ConfirmSaleHandler : ICommandHandler<ConfirmSaleCommand, Con
         _timeProvider = timeProvider;
     }
 
-    public async Task<Result<ConfirmSaleResponse>> HandleAsync(ConfirmSaleCommand command, CancellationToken cancellationToken = default)
+    public async Task<Result<ListingResponse>> HandleAsync(ConfirmSaleCommand command, CancellationToken cancellationToken = default)
     {
         var listing = await _listings.GetByIdAsync(command.ListingId, cancellationToken);
         if (!listing.IsSuccess)
-            return Result<ConfirmSaleResponse>.Failure(listing.Error!);
+            return Result<ListingResponse>.Failure(listing.Error!);
 
         // R7 — only the seller can confirm the sale.
         if (listing.Value.SellerId != command.SellerId)
-            return Result<ConfirmSaleResponse>.Failure(Error.Forbidden(
+            return Result<ListingResponse>.Failure(Error.Forbidden(
                 "Listing.NotOwner",
                 "Only the owner of the listing can confirm the sale."));
 
         var soldPrice = Money.Create(command.SoldPrice);
         if (!soldPrice.IsSuccess)
-            return Result<ConfirmSaleResponse>.Failure(soldPrice.Error!);
+            return Result<ListingResponse>.Failure(soldPrice.Error!);
 
         // R7 — only a reserved listing can be sold.
         var reservation = await _reservations.GetActiveByListingIdAsync(listing.Value.Id, cancellationToken);
         if (!reservation.IsSuccess)
-            return Result<ConfirmSaleResponse>.Failure(Error.Conflict(
+            return Result<ListingResponse>.Failure(Error.Conflict(
                 "Listing.NotReserved",
                 "Only a reserved listing can be sold."));
 
@@ -58,28 +58,28 @@ public sealed class ConfirmSaleHandler : ICommandHandler<ConfirmSaleCommand, Con
         // The domain completes the reservation and marks the listing as Sold.
         var sold = listing.Value.MarkSold(reservation.Value, soldPrice.Value);
         if (!sold.IsSuccess)
-            return Result<ConfirmSaleResponse>.Failure(sold.Error!);
+            return Result<ListingResponse>.Failure(sold.Error!);
 
         var saved = await SaveAsync(listing.Value, reservation.Value, cancellationToken);
         if (!saved.IsSuccess)
-            return Result<ConfirmSaleResponse>.Failure(saved.Error!);
+            return Result<ListingResponse>.Failure(saved.Error!);
 
-        return Result<ConfirmSaleResponse>.Success(ConfirmSaleResponse.FromDomain(listing.Value));
+        return Result<ListingResponse>.Success(ListingResponse.FromDomain(listing.Value));
     }
 
     // The reservation expired: the domain releases the listing, we save that, then refuse the sale.
-    private async Task<Result<ConfirmSaleResponse>> ReleaseExpiredAsync(
+    private async Task<Result<ListingResponse>> ReleaseExpiredAsync(
         Listing listing, Reservation reservation, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var expired = listing.ExpireReservation(reservation, now);
         if (!expired.IsSuccess)
-            return Result<ConfirmSaleResponse>.Failure(expired.Error!);
+            return Result<ListingResponse>.Failure(expired.Error!);
 
         var saved = await SaveAsync(listing, reservation, cancellationToken);
         if (!saved.IsSuccess)
-            return Result<ConfirmSaleResponse>.Failure(saved.Error!);
+            return Result<ListingResponse>.Failure(saved.Error!);
 
-        return Result<ConfirmSaleResponse>.Failure(Error.Conflict(
+        return Result<ListingResponse>.Failure(Error.Conflict(
             "Reservation.Expired",
             "The reservation has expired, so the sale cannot be confirmed."));
     }

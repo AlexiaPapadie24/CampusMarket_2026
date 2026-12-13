@@ -5,6 +5,7 @@ using CampusMarket.Api.Features.Listings;
 using CampusMarket.Api.Features.Listings.SuggestPrice;
 using CampusMarket.Api.Features.Members;
 using CampusMarket.Api.Features.Messages;
+using CampusMarket.Api.Features.Reservations;
 using CampusMarket.Api.Features.Reservations.CancelReservation;
 using CampusMarket.Api.Features.Reservations.GetMemberReservations;
 using CampusMarket.Api.Features.Reservations.ReserveListing;
@@ -49,7 +50,19 @@ builder.Services.AddCors(options =>
     options.AddDefaultPolicy(policy =>
         policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
+// An unexpected exception becomes a plain 500 ProblemDetails answer, without the stack trace.
+builder.Services.AddProblemDetails();
+
 var app = builder.Build();
+
+app.UseExceptionHandler();
+
+// Outside Development the API only talks HTTPS: HTTP is redirected and browsers remember it (HSTS).
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
 
 // Load the ML.NET artifact once at startup. A missing or invalid file degrades to the baseline.
 _ = app.Services.GetRequiredService<IPriceSuggester>();
@@ -63,9 +76,7 @@ app.UseAuthorization();
 app.MapAuthEndpoints();
 app.MapMembersEndpoints(app.Environment.IsDevelopment());
 app.MapListingsEndpoints();      // group /api/v1/listings: CreateListing, GetListings, GetListingById, UpdateListing, DeleteListing, PublishListing, ConfirmSale, SuggestPrice
-app.MapReserveListingEndpoint();
-app.MapGetMemberReservationsEndpoint();
-app.MapCancelReservationEndpoint();
+app.MapReservationsEndpoints();  // group /api/v1: ReserveListing, CancelReservation, GetMemberReservations
 app.MapMessagesEndpoints();
 
 await app.RunAsync();

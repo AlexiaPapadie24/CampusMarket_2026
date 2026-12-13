@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import { confirmSale, deleteListing, getListings, publishListing, unpublishListing } from "../api.js";
 import { categoryOf, flyerLook, formatPrice } from "../constants.js";
@@ -22,7 +22,7 @@ export default function StallPage() {
     const [moved, setMoved] = useState(null); // the card that just changed column (gets the pin animation)
     const [toast, setToast] = useState({ text: "", kind: "" });
 
-    async function load() {
+    const load = useCallback(async () => {
         if (!memberId) return;
         try {
             const data = await getListings({ sellerId: memberId, pageSize: 100 });
@@ -30,12 +30,12 @@ export default function StallPage() {
         } catch (e) {
             setToast({ text: e.message, kind: "error" });
         }
-    }
+    }, [memberId]);
 
     useEffect(() => {
         setListings([]);
         void load(); // load() shows its own errors
-    }, [memberId]);
+    }, [load]);
 
     // Runs one action, shows the API error (400/403/404/409) or a success message, then reloads.
     async function run(id, action, successText) {

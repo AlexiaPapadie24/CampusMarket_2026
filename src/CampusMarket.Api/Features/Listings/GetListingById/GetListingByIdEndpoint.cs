@@ -13,9 +13,9 @@ public static class GetListingByIdEndpoint
         return group;
     }
 
-    private static async Task<Results<Ok<GetListingByIdResponse>, NotFound<ErrorPayload>>> HandleAsync(
+    private static async Task<Results<Ok<ListingResponse>, NotFound<ErrorPayload>>> HandleAsync(
         [AsParameters] GetListingByIdRequest request,
-        IQueryHandler<GetListingByIdQuery, GetListingByIdResponse> handler,
+        IQueryHandler<GetListingByIdQuery, ListingResponse> handler,
         CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(new GetListingByIdQuery(request.Id), cancellationToken);
