@@ -76,10 +76,13 @@ public class SellerEndpointsTests
     // ---------- Every handler error -> its HTTP status ----------
 
     [Theory]
-    [MemberData(nameof(ErrorStatuses))]
-    public async Task Given_HandlerError_When_Publishing_Then_MapsToTheMatchingStatus(Error error, int expectedStatus)
+    [InlineData(ErrorType.Forbidden, StatusCodes.Status403Forbidden)]
+    [InlineData(ErrorType.NotFound, StatusCodes.Status404NotFound)]
+    [InlineData(ErrorType.Conflict, StatusCodes.Status409Conflict)]
+    [InlineData(ErrorType.Validation, StatusCodes.Status400BadRequest)]
+    public async Task Given_HandlerError_When_Publishing_Then_MapsToTheMatchingStatus(ErrorType errorType, int expectedStatus)
     {
-        var handler = new StubHandler<PublishListingCommand, ListingResponse>(Result<ListingResponse>.Failure(error));
+        var handler = new StubHandler<PublishListingCommand, ListingResponse>(Result<ListingResponse>.Failure(ErrorOf(errorType)));
 
         var result = await PublishListingEndpoint.HandleAsync(ListingId, SignedIn(SellerId), handler, default);
 
@@ -88,11 +91,14 @@ public class SellerEndpointsTests
     }
 
     [Theory]
-    [MemberData(nameof(ErrorStatuses))]
-    public async Task Given_HandlerError_When_Unpublishing_Then_MapsToTheMatchingStatus(Error error, int expectedStatus)
+    [InlineData(ErrorType.Forbidden, StatusCodes.Status403Forbidden)]
+    [InlineData(ErrorType.NotFound, StatusCodes.Status404NotFound)]
+    [InlineData(ErrorType.Conflict, StatusCodes.Status409Conflict)]
+    [InlineData(ErrorType.Validation, StatusCodes.Status400BadRequest)]
+    public async Task Given_HandlerError_When_Unpublishing_Then_MapsToTheMatchingStatus(ErrorType errorType, int expectedStatus)
     {
         var handler = new StubHandler<UnpublishListingCommand, UnpublishListingResponse>(
-            Result<UnpublishListingResponse>.Failure(error));
+            Result<UnpublishListingResponse>.Failure(ErrorOf(errorType)));
 
         var result = await UnpublishListingEndpoint.HandleAsync(ListingId, SignedIn(SellerId), handler, default);
 
@@ -101,10 +107,13 @@ public class SellerEndpointsTests
     }
 
     [Theory]
-    [MemberData(nameof(ErrorStatuses))]
-    public async Task Given_HandlerError_When_ConfirmingSale_Then_MapsToTheMatchingStatus(Error error, int expectedStatus)
+    [InlineData(ErrorType.Forbidden, StatusCodes.Status403Forbidden)]
+    [InlineData(ErrorType.NotFound, StatusCodes.Status404NotFound)]
+    [InlineData(ErrorType.Conflict, StatusCodes.Status409Conflict)]
+    [InlineData(ErrorType.Validation, StatusCodes.Status400BadRequest)]
+    public async Task Given_HandlerError_When_ConfirmingSale_Then_MapsToTheMatchingStatus(ErrorType errorType, int expectedStatus)
     {
-        var handler = new StubHandler<ConfirmSaleCommand, ListingResponse>(Result<ListingResponse>.Failure(error));
+        var handler = new StubHandler<ConfirmSaleCommand, ListingResponse>(Result<ListingResponse>.Failure(ErrorOf(errorType)));
 
         var result = await ConfirmSaleEndpoint.HandleAsync(
             ListingId, new ConfirmSaleRequest(10m), SignedIn(SellerId), handler, default);
@@ -112,12 +121,13 @@ public class SellerEndpointsTests
         StatusOf(result.Result).Should().Be(expectedStatus);
     }
 
-    public static TheoryData<Error, int> ErrorStatuses() => new()
+    // The theories get only an ErrorType (serializable, so Test Explorer shows every row); the Error is built here.
+    private static Error ErrorOf(ErrorType type) => type switch
     {
-        { Error.Forbidden("Listing.NotOwner", "Not the owner."), StatusCodes.Status403Forbidden },
-        { Error.NotFound("Listing.NotFound", "No such listing."), StatusCodes.Status404NotFound },
-        { Error.Conflict("Listing.ConcurrencyConflict", "Changed meanwhile."), StatusCodes.Status409Conflict },
-        { Error.Validation("Invalid request.", "Listing.Invalid"), StatusCodes.Status400BadRequest }
+        ErrorType.Forbidden => Error.Forbidden("Listing.NotOwner", "Not the owner."),
+        ErrorType.NotFound => Error.NotFound("Listing.NotFound", "No such listing."),
+        ErrorType.Conflict => Error.Conflict("Listing.ConcurrencyConflict", "Changed meanwhile."),
+        _ => Error.Validation("Invalid request.", "Listing.Invalid")
     };
 
     // ---------- Helpers ----------
