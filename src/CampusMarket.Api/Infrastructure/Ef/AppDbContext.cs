@@ -10,8 +10,7 @@ namespace CampusMarket.Api.Infrastructure.Ef;
 /// <summary>
 /// EF Core context for the SQLite provider. Registered as scoped so the repositories and the
 /// <see cref="EfUnitOfWork"/> of one request share one context (and therefore one unit of work).
-/// New databases are created with <c>EnsureCreated</c>; the initializer adds the chat table to
-/// databases created before messaging was introduced.
+/// The hosted database initializer applies the versioned EF Core migrations at startup.
 /// </summary>
 public sealed class AppDbContext : IdentityDbContext<CampusMarketIdentityUser, IdentityRole<Guid>, Guid>
 {
