@@ -57,6 +57,31 @@ test("publishListing asks for a CSRF token and sends no seller id", async () => 
     assert.equal(publish.options.body, undefined);
 });
 
+test("confirmEmail sends its credentials with the session and CSRF token", async () => {
+    const calls = fakeFetch(200, { id: "member-1" });
+    const payload = { email: "laura@campus.edu", token: "confirmation-token" };
+
+    await api.confirmEmail(payload);
+
+    assert.equal(calls[0].url, API + "/auth/csrf");
+    assert.equal(calls[1].url, API + "/auth/confirm-email");
+    assert.equal(calls[1].options.method, "POST");
+    assert.equal(calls[1].options.credentials, "include");
+    assert.equal(calls[1].options.headers["X-CSRF-TOKEN"], "csrf-123");
+    assert.deepEqual(JSON.parse(calls[1].options.body), payload);
+});
+
+test("resendConfirmation sends the email and return path", async () => {
+    const calls = fakeFetch(200, { message: "Confirmation email sent." });
+    const payload = { email: "laura@campus.edu", returnTo: "/stall" };
+
+    await api.resendConfirmation(payload);
+
+    assert.equal(calls[1].url, API + "/auth/resend-confirmation");
+    assert.equal(calls[1].options.headers["X-CSRF-TOKEN"], "csrf-123");
+    assert.deepEqual(JSON.parse(calls[1].options.body), payload);
+});
+
 test("unpublishListing posts to /unpublish", async () => {
     const calls = fakeFetch(200, { status: "Draft" });
 

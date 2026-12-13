@@ -78,6 +78,36 @@ public sealed class MessagesEndpointsTests
     }
 
     [Fact]
+    public async Task Given_TwoBuyersMessagingOneListing_When_GettingMessages_Then_ReturnsOnlyCurrentBuyersConversation()
+    {
+        await using var factory = await EfCoreApiFactory.CreateAsync();
+        var seller = await factory.CreateMemberAsync("Seller Privacy", "seller-message-filter@example.edu");
+        var firstBuyer = await factory.CreateMemberAsync("Buyer One", "buyer-one-message-filter@example.edu");
+        var secondBuyer = await factory.CreateMemberAsync("Buyer Two", "buyer-two-message-filter@example.edu");
+        var listingId = await CreateListingAsync(seller.Client);
+
+        using var firstMessage = await firstBuyer.Client.PostAsJsonWithCsrfAsync(
+            $"/api/v1/listings/{listingId}/messages",
+            new { body = "First buyer's private conversation." });
+        using var secondMessage = await secondBuyer.Client.PostAsJsonWithCsrfAsync(
+            $"/api/v1/listings/{listingId}/messages",
+            new { body = "Second buyer's private conversation." });
+        Assert.Equal(HttpStatusCode.Created, firstMessage.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, secondMessage.StatusCode);
+
+        using var response = await firstBuyer.Client.GetAsync($"/api/v1/listings/{listingId}/messages");
+
+        var responseBody = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.OK,
+            $"Expected 200 OK, received {(int)response.StatusCode}: {responseBody}");
+        using var messagesDocument = JsonDocument.Parse(responseBody);
+        var messages = messagesDocument.RootElement;
+        var message = Assert.Single(messages.EnumerateArray());
+        Assert.Equal(firstBuyer.Id, message.GetProperty("senderId").GetGuid());
+        Assert.Equal("First buyer's private conversation.", message.GetProperty("body").GetString());
+    }
+
+    [Fact]
     public async Task Given_EmptyMessage_When_Posting_Then_ReturnsBadRequest()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();

@@ -143,12 +143,17 @@ public sealed class MessagesHandlerTests
         var m2 = await handler.SendAsync(listing.Id, seller.Id, new SendMessageRequest(buyer1.Id, "Da, tine 5 ore."));
         m2.IsSuccess.Should().BeTrue();
 
+        var m3 = await handler.SendAsync(listing.Id, buyer2.Id, new SendMessageRequest(null, "Question from another buyer."));
+        m3.IsSuccess.Should().BeTrue();
+
         var buyer2Feed = await handler.GetForListingAsync(listing.Id, buyer2.Id);
         buyer2Feed.IsSuccess.Should().BeTrue();
-        buyer2Feed.Value.Should().BeEmpty();
+        buyer2Feed.Value.Select(message => message.Body).Should().ContainSingle()
+            .Which.Should().Be("Question from another buyer.");
 
         var buyer1Feed = await handler.GetForListingAsync(listing.Id, buyer1.Id);
         buyer1Feed.Value.Select(x => x.Body).Should().ContainInOrder("Merge bateria?", "Da, tine 5 ore.");
+        buyer1Feed.Value.Should().HaveCount(2);
     }
 
     [Fact]

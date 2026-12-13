@@ -26,6 +26,19 @@ public sealed class EfMessageRepository : IMessageRepository
         return list.OrderBy(m => m.SentAt).ToList();
     }
 
+    public async Task<IReadOnlyList<Message>> GetForListingAndMemberAsync(
+        Guid listingId,
+        Guid memberId,
+        CancellationToken cancellationToken = default)
+    {
+        var messages = await _db.Messages
+            .Where(message => message.ListingId == listingId &&
+                              (message.SenderId == memberId || message.RecipientId == memberId))
+            .ToListAsync(cancellationToken);
+
+        return messages.OrderBy(message => message.SentAt).ToList();
+    }
+
     public async Task<IReadOnlyList<Message>> GetByMemberIdAsync(Guid memberId, CancellationToken cancellationToken = default)
     {
         var messages = await _db.Messages

@@ -31,6 +31,23 @@ public sealed class InMemoryMessageRepository : IMessageRepository
         }
     }
 
+    public Task<IReadOnlyList<Message>> GetForListingAndMemberAsync(
+        Guid listingId,
+        Guid memberId,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            IReadOnlyList<Message> result = _messages
+                .Where(message => message.ListingId == listingId &&
+                                  (message.SenderId == memberId || message.RecipientId == memberId))
+                .OrderBy(message => message.SentAt)
+                .ToList();
+            return Task.FromResult(result);
+        }
+    }
+
     public Task<IReadOnlyList<Message>> GetByMemberIdAsync(Guid memberId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
