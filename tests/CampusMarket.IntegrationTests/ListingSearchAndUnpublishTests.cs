@@ -12,7 +12,10 @@ namespace CampusMarket.IntegrationTests;
 /// </summary>
 public sealed class ListingSearchAndUnpublishTests
 {
-    // ---------- GetListings: search and sort ----------
+   
+    private static readonly string[] CalculusTitlesCheapestFirst = ["Calculus II", "Calculus I"];
+
+     // ---------- GetListings: search and sort ----------
 
     [Fact]
     public async Task Given_SearchAndSort_When_GettingListings_Then_ReturnsMatchingTitlesCheapestFirst()
@@ -28,7 +31,7 @@ public sealed class ListingSearchAndUnpublishTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         var titles = body.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("title").GetString()!).ToList();
-        Assert.Equal(new[] { "Calculus II", "Calculus I" }, titles);
+        Assert.Equal(CalculusTitlesCheapestFirst, titles);
         Assert.Equal(2, body.GetProperty("totalCount").GetInt32());
     }
 
