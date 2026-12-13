@@ -17,7 +17,7 @@ export default function ReservePanel({ listing, onChanged }) {
         setReservations([]);
         if (!memberId) return;
         let ignore = false;
-        getMyReservations(memberId)
+        getMyReservations()
             .then((data) => { if (!ignore) setReservations(asList(data)); })
             .catch(() => {});
         return () => { ignore = true; };
@@ -29,7 +29,7 @@ export default function ReservePanel({ listing, onChanged }) {
         setBusy(true);
         setNotice(null);
         try {
-            const created = await reserveListing(listing.id, memberId);
+            const created = await reserveListing(listing.id);
             const when = created && created.expiresAt ? formatDate(created.expiresAt) : "";
             setNotice({
                 isError: false,

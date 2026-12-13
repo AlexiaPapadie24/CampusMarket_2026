@@ -25,8 +25,9 @@ function fail(message, status, code, apiMessage) {
 async function request(method, path, body) {
     const isAuthRequest = path.startsWith("/auth/");
     const isMessageRequest = path.includes("/messages");
-    const usesSession = isAuthRequest || isMessageRequest;
-    const needsAntiforgery = isAuthRequest || (isMessageRequest && !["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase()));
+    const isReservationRequest = path.includes("/reservations");
+    const usesSession = isAuthRequest || isMessageRequest || isReservationRequest;
+    const needsAntiforgery = isAuthRequest || ((isMessageRequest || isReservationRequest) && !["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase()));
     const options = { method, headers: {} };
     if (usesSession) options.credentials = "include";
 
@@ -106,11 +107,11 @@ export const confirmSale = (id, sellerId, soldPrice) =>
     request("POST", "/listings/" + id + "/confirm-sale", { sellerId, soldPrice });
 
 // ---------- Reservations (T7) ----------
-export const getMyReservations = (memberId) => request("GET", "/members/" + memberId + "/reservations");
-export const reserveListing = (listingId, buyerId) =>
-    request("POST", "/listings/" + listingId + "/reservations", { buyerId });
-export const cancelReservation = (reservationId, buyerId) =>
-    request("POST", "/reservations/" + reservationId + "/cancel", { buyerId });
+export const getMyReservations = () => request("GET", "/me/reservations");
+export const reserveListing = (listingId) =>
+    request("POST", "/listings/" + listingId + "/reservations");
+export const cancelReservation = (reservationId) =>
+    request("POST", "/reservations/" + reservationId + "/cancel");
 
 // ---------- Messages (Buyer-Seller Chat) ----------
 export const getListingMessages = (listingId) =>

@@ -17,9 +17,9 @@ public sealed class ListingsFrontendIntegrationTests
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
         var sellerId = await CreateMemberAsync(factory.Client, "Sale Seller", "sale-seller@example.edu");
-        var buyerId = await CreateMemberAsync(factory.Client, "Sale Buyer", "sale-buyer@example.edu");
+        var buyer = await factory.CreateMemberAsync("Sale Buyer", "sale-buyer@example.edu");
         var listingId = await CreateListingAsync(factory.Client, sellerId, "Sale Persistence");
-        await PublishAndReserveAsync(factory.Client, listingId, sellerId, buyerId);
+        await PublishAndReserveAsync(factory.Client, listingId, sellerId, buyer.Client);
 
         using var response = await factory.Client.PostAsJsonAsync(
             $"/api/v1/listings/{listingId}/confirm-sale",
@@ -45,7 +45,7 @@ public sealed class ListingsFrontendIntegrationTests
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
         var sellerId = await CreateMemberAsync(factory.Client, "Error Seller", "error-seller@example.edu");
-        var buyerId = await CreateMemberAsync(factory.Client, "Error Buyer", "error-buyer@example.edu");
+        var buyer = await factory.CreateMemberAsync("Error Buyer", "error-buyer@example.edu");
         var listingId = await CreateListingAsync(factory.Client, sellerId, "Sale Errors");
 
         // 404 – the listing does not exist
@@ -56,10 +56,10 @@ public sealed class ListingsFrontendIntegrationTests
         await AssertConfirmSaleFailsAsync(factory.Client, listingId, sellerId, 10m,
             HttpStatusCode.Conflict, "Listing.NotReserved");
 
-        await PublishAndReserveAsync(factory.Client, listingId, sellerId, buyerId);
+        await PublishAndReserveAsync(factory.Client, listingId, sellerId, buyer.Client);
 
         // 403 – only the seller can confirm
-        await AssertConfirmSaleFailsAsync(factory.Client, listingId, buyerId, 10m,
+        await AssertConfirmSaleFailsAsync(factory.Client, listingId, buyer.Id, 10m,
             HttpStatusCode.Forbidden, "Listing.NotOwner");
 
         // 400 – the sold price must be greater than zero
@@ -115,12 +115,12 @@ public sealed class ListingsFrontendIntegrationTests
         Assert.Equal(expectedCode, body.GetProperty("code").GetString());
     }
 
-    private static async Task PublishAndReserveAsync(HttpClient client, Guid listingId, Guid sellerId, Guid buyerId)
+    private static async Task PublishAndReserveAsync(HttpClient client, Guid listingId, Guid sellerId, HttpClient buyerClient)
     {
         using var publishResponse = await client.PostAsJsonAsync($"/api/v1/listings/{listingId}/publish", new { sellerId });
         Assert.Equal(HttpStatusCode.OK, publishResponse.StatusCode);
 
-        using var reserveResponse = await client.PostAsJsonAsync($"/api/v1/listings/{listingId}/reservations", new { buyerId });
+        using var reserveResponse = await buyerClient.PostAsJsonWithCsrfAsync($"/api/v1/listings/{listingId}/reservations", null);
         Assert.Equal(HttpStatusCode.Created, reserveResponse.StatusCode);
     }
 
