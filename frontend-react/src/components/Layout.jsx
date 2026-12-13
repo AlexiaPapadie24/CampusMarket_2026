@@ -1,56 +1,47 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
-import { getMembers, getMessageConversations } from "../api.js";
+import { useMemberDirectory } from "../hooks/useMemberDirectory.js";
+import { useMessageConversations } from "../hooks/useMessageConversations.js";
 import MainNav from "./MainNav.jsx";
+
+function AccountActions({ member, loading, onSignOut }) {
+    if (loading) return <span>Checking session…</span>;
+
+    return member ? (
+        <>
+            <span className="account-name">Signed in as <b>{member.name}</b></span>
+            <button className="btn btn-small" type="button" onClick={onSignOut}>Sign out</button>
+        </>
+    ) : (
+        <>
+            <NavLink className="btn btn-small" to="/login">Sign in</NavLink>
+            <NavLink className="btn btn-small btn-ink" to="/register">Join</NavLink>
+        </>
+    );
+}
+
+function LayoutAlerts({ authError, directoryError, messageError, signOutError }) {
+    return (
+        <>
+            {authError && <p className="notice-error" role="alert">Authentication status could not be loaded: {authError}</p>}
+            {directoryError && <p className="notice-error" role="alert">Seller names could not be loaded: {directoryError}</p>}
+            {messageError && <p className="notice-error" role="alert">Messages could not be loaded: {messageError}</p>}
+            {signOutError && <p className="notice-error" role="alert">{signOutError}</p>}
+        </>
+    );
+}
 
 export default function Layout() {
     const { member, loading, authError, signOut } = useAuth();
-    const [members, setMembers] = useState([]);
-    const [directoryError, setDirectoryError] = useState("");
+    const { members, error: directoryError } = useMemberDirectory();
+    const {
+        conversations,
+        error: messageError,
+        refresh: refreshMessageConversations
+    } = useMessageConversations(member?.id);
     const [signOutError, setSignOutError] = useState("");
-    const [messageConversations, setMessageConversations] = useState([]);
-    const [messageError, setMessageError] = useState("");
     const navigate = useNavigate();
-
-    useEffect(() => {
-        let active = true;
-        getMembers()
-            .then((list) => {
-                if (active) setMembers(list);
-            })
-            .catch((error) => {
-                if (active) setDirectoryError(error.message);
-            });
-        return () => { active = false; };
-    }, []);
-
-    const refreshMessageConversations = useCallback(async () => {
-        if (!member?.id) {
-            setMessageConversations([]);
-            setMessageError("");
-            return;
-        }
-
-        try {
-            setMessageConversations(await getMessageConversations());
-            setMessageError("");
-        } catch (error) {
-            setMessageError(error.message);
-        }
-    }, [member?.id]);
-
-    useEffect(() => {
-        if (!member?.id) {
-            setMessageConversations([]);
-            setMessageError("");
-            return;
-        }
-
-        void refreshMessageConversations();
-        const timer = setInterval(() => void refreshMessageConversations(), 4000);
-        return () => clearInterval(timer);
-    }, [member?.id, refreshMessageConversations]);
 
     async function handleSignOut() {
         setSignOutError("");
@@ -62,7 +53,7 @@ export default function Layout() {
         }
     }
 
-    const unreadMessageCount = messageConversations.reduce(
+    const unreadMessageCount = conversations.reduce(
         (total, conversation) => total + conversation.unreadCount,
         0
     );
@@ -74,35 +65,25 @@ export default function Layout() {
                     <h1>Campus <span>Noticeboard</span></h1>
                     <p>Textbooks, problem sets, laptops and lab gear, pinned up by students who no longer need them.</p>
                 </div>
-
                 <div className="account-card">
-                    {loading ? <span>Checking session…</span> : member ? (
-                        <>
-                            <span className="account-name">Signed in as <b>{member.name}</b></span>
-                            <button className="btn btn-small" type="button" onClick={handleSignOut}>Sign out</button>
-                        </>
-                    ) : (
-                        <>
-                            <NavLink className="btn btn-small" to="/login">Sign in</NavLink>
-                            <NavLink className="btn btn-small btn-ink" to="/register">Join</NavLink>
-                        </>
-                    )}
+                    <AccountActions member={member} loading={loading} onSignOut={handleSignOut} />
                 </div>
-
                 <MainNav member={member} unreadMessageCount={unreadMessageCount} />
             </header>
 
             <main>
                 <div className="view">
-                    {authError && <p className="notice-error" role="alert">Authentication status could not be loaded: {authError}</p>}
-                    {directoryError && <p className="notice-error" role="alert">Seller names could not be loaded: {directoryError}</p>}
-                    {messageError && <p className="notice-error" role="alert">Messages could not be loaded: {messageError}</p>}
-                    {signOutError && <p className="notice-error" role="alert">{signOutError}</p>}
+                    <LayoutAlerts
+                        authError={authError}
+                        directoryError={directoryError}
+                        messageError={messageError}
+                        signOutError={signOutError}
+                    />
                     <Outlet context={{
                         memberId: member?.id || "",
                         member,
                         members,
-                        messageConversations,
+                        messageConversations: conversations,
                         refreshMessageConversations
                     }} />
                 </div>
