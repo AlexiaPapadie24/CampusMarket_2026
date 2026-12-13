@@ -14,12 +14,12 @@ public static class ConfirmSaleEndpoint
         return group;
     }
 
-    private static async Task<Results<Ok<ConfirmSaleResponse>, BadRequest<ErrorPayload>, JsonHttpResult<ErrorPayload>, NotFound<ErrorPayload>, Conflict<ErrorPayload>, UnauthorizedHttpResult>>
+    private static async Task<Results<Ok<ListingResponse>, BadRequest<ErrorPayload>, JsonHttpResult<ErrorPayload>, NotFound<ErrorPayload>, Conflict<ErrorPayload>, UnauthorizedHttpResult>>
         HandleAsync(
             Guid id,
             ConfirmSaleRequest request,
             HttpContext context,
-            ICommandHandler<ConfirmSaleCommand, ConfirmSaleResponse> handler,
+            ICommandHandler<ConfirmSaleCommand, ListingResponse> handler,
             CancellationToken cancellationToken)
     {
         if (!context.User.TryGetMemberId(out var sellerId))

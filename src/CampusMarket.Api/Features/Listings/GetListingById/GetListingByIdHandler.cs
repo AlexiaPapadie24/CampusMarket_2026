@@ -4,18 +4,18 @@ using CampusMarket.Api.Domain.Listings;
 
 namespace CampusMarket.Api.Features.Listings.GetListingById;
 
-public sealed class GetListingByIdHandler : IQueryHandler<GetListingByIdQuery, GetListingByIdResponse>
+public sealed class GetListingByIdHandler : IQueryHandler<GetListingByIdQuery, ListingResponse>
 {
     private readonly IListingRepository _listings;
 
     public GetListingByIdHandler(IListingRepository listings) => _listings = listings;
 
-    public async Task<Result<GetListingByIdResponse>> HandleAsync(GetListingByIdQuery query, CancellationToken cancellationToken = default)
+    public async Task<Result<ListingResponse>> HandleAsync(GetListingByIdQuery query, CancellationToken cancellationToken = default)
     {
         var listing = await _listings.GetByIdAsync(query.ListingId, cancellationToken);
         if (!listing.IsSuccess)
-            return Result<GetListingByIdResponse>.Failure(listing.Error!);
+            return Result<ListingResponse>.Failure(listing.Error!);
 
-        return Result<GetListingByIdResponse>.Success(GetListingByIdResponse.FromDomain(listing.Value));
+        return Result<ListingResponse>.Success(ListingResponse.FromDomain(listing.Value));
     }
 }

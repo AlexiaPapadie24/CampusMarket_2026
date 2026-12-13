@@ -1,6 +1,7 @@
 using CampusMarket.Api.Common;
 using CampusMarket.Api.Domain;
 using CampusMarket.Api.Domain.Listings;
+using CampusMarket.Api.Features.Listings;
 using CampusMarket.Api.Features.Listings.PublishListing;
 using CampusMarket.Api.Infrastructure;
 using CampusMarket.UnitTests.Fakes;
@@ -109,7 +110,7 @@ public class PublishListingHandlerTests
     {
         var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Sold);
 
-        var response = PublishListingResponse.FromDomain(listing);
+        var response = ListingResponse.FromDomain(listing);
 
         (response.Id).Should().Be(listing.Id);
         (response.SellerId).Should().Be(listing.SellerId);

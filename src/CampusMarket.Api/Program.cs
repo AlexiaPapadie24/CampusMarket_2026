@@ -5,6 +5,7 @@ using CampusMarket.Api.Features.Listings;
 using CampusMarket.Api.Features.Listings.SuggestPrice;
 using CampusMarket.Api.Features.Members;
 using CampusMarket.Api.Features.Messages;
+using CampusMarket.Api.Features.Reservations;
 using CampusMarket.Api.Features.Reservations.CancelReservation;
 using CampusMarket.Api.Features.Reservations.GetMemberReservations;
 using CampusMarket.Api.Features.Reservations.ReserveListing;
@@ -75,9 +76,7 @@ app.UseAuthorization();
 app.MapAuthEndpoints();
 app.MapMembersEndpoints(app.Environment.IsDevelopment());
 app.MapListingsEndpoints();      // group /api/v1/listings: CreateListing, GetListings, GetListingById, UpdateListing, DeleteListing, PublishListing, ConfirmSale, SuggestPrice
-app.MapReserveListingEndpoint();
-app.MapGetMemberReservationsEndpoint();
-app.MapCancelReservationEndpoint();
+app.MapReservationsEndpoints();  // group /api/v1: ReserveListing, CancelReservation, GetMemberReservations
 app.MapMessagesEndpoints();
 
 await app.RunAsync();

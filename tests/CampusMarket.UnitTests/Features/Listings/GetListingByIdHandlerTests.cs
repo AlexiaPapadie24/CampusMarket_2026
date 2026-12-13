@@ -1,5 +1,6 @@
 using CampusMarket.Api.Common;
 using CampusMarket.Api.Domain;
+using CampusMarket.Api.Features.Listings;
 using CampusMarket.Api.Features.Listings.GetListingById;
 using CampusMarket.Api.Infrastructure;
 using FluentAssertions;
@@ -55,7 +56,7 @@ public class GetListingByIdHandlerTests
     {
         var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Active);
 
-        var response = GetListingByIdResponse.FromDomain(listing);
+        var response = ListingResponse.FromDomain(listing);
 
         (response.Status).Should().Be(ListingStatus.Active);
         (response.SoldPrice).Should().BeNull();
@@ -66,7 +67,7 @@ public class GetListingByIdHandlerTests
     {
         var listing = TestData.InStatus(Guid.NewGuid(), ListingStatus.Sold);
 
-        var response = GetListingByIdResponse.FromDomain(listing);
+        var response = ListingResponse.FromDomain(listing);
 
         (response.Status).Should().Be(ListingStatus.Sold);
         (response.SoldPrice).Should().Be(listing.AskingPrice.Amount);

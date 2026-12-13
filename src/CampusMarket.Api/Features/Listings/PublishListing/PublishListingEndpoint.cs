@@ -14,11 +14,11 @@ public static class PublishListingEndpoint
         return group;
     }
 
-    private static async Task<Results<Ok<PublishListingResponse>, BadRequest<ErrorPayload>, JsonHttpResult<ErrorPayload>, NotFound<ErrorPayload>, Conflict<ErrorPayload>, UnauthorizedHttpResult>>
+    private static async Task<Results<Ok<ListingResponse>, BadRequest<ErrorPayload>, JsonHttpResult<ErrorPayload>, NotFound<ErrorPayload>, Conflict<ErrorPayload>, UnauthorizedHttpResult>>
         HandleAsync(
             Guid id,
             HttpContext context,
-            ICommandHandler<PublishListingCommand, PublishListingResponse> handler,
+            ICommandHandler<PublishListingCommand, ListingResponse> handler,
             CancellationToken cancellationToken)
     {
         if (!context.User.TryGetMemberId(out var sellerId))

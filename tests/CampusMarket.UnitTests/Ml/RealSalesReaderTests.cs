@@ -34,6 +34,8 @@ public class RealSalesReaderTests
         }
         finally
         {
+            // SQLite keeps pooled connections open; on Windows the file cannot be deleted until they are closed.
+            SqliteConnection.ClearAllPools();
             File.Delete(path);
         }
     }

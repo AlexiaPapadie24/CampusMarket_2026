@@ -5,7 +5,7 @@ using CampusMarket.Api.Infrastructure;
 
 namespace CampusMarket.Api.Features.Listings.PublishListing;
 
-public sealed class PublishListingHandler : ICommandHandler<PublishListingCommand, PublishListingResponse>
+public sealed class PublishListingHandler : ICommandHandler<PublishListingCommand, ListingResponse>
 {
     private readonly IListingRepository _listings;
     private readonly IUnitOfWork _unitOfWork;
@@ -16,31 +16,31 @@ public sealed class PublishListingHandler : ICommandHandler<PublishListingComman
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<Result<PublishListingResponse>> HandleAsync(PublishListingCommand command, CancellationToken cancellationToken = default)
+    public async Task<Result<ListingResponse>> HandleAsync(PublishListingCommand command, CancellationToken cancellationToken = default)
     {
         var listing = await _listings.GetByIdAsync(command.ListingId, cancellationToken);
         if (!listing.IsSuccess)
-            return Result<PublishListingResponse>.Failure(listing.Error!);
+            return Result<ListingResponse>.Failure(listing.Error!);
 
         // UC4 — only the owner can publish.
         if (listing.Value.SellerId != command.SellerId)
-            return Result<PublishListingResponse>.Failure(Error.Forbidden(
+            return Result<ListingResponse>.Failure(Error.Forbidden(
                 "Listing.NotOwner",
                 "Only the owner of the listing can publish it."));
 
         // R1 — the domain owns the state check.
         var published = listing.Value.Publish();
         if (!published.IsSuccess)
-            return Result<PublishListingResponse>.Failure(published.Error!);
+            return Result<ListingResponse>.Failure(published.Error!);
 
         var updated = await _listings.UpdateAsync(listing.Value, cancellationToken);
         if (!updated.IsSuccess)
-            return Result<PublishListingResponse>.Failure(updated.Error!);
+            return Result<ListingResponse>.Failure(updated.Error!);
 
         var saved = await _unitOfWork.SaveChangesAsync(cancellationToken);
         if (!saved.IsSuccess)
-            return Result<PublishListingResponse>.Failure(saved.Error!);
+            return Result<ListingResponse>.Failure(saved.Error!);
 
-        return Result<PublishListingResponse>.Success(PublishListingResponse.FromDomain(listing.Value));
+        return Result<ListingResponse>.Success(ListingResponse.FromDomain(listing.Value));
     }
 }

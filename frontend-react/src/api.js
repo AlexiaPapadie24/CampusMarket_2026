@@ -22,52 +22,52 @@ function fail(message, status, code, apiMessage) {
     return error;
 }
 
-const SAFE_METHODS = ["GET", "HEAD", "OPTIONS"];
+const READ_METHODS = ["GET", "HEAD", "OPTIONS"];
 
+// Every call sends the session cookie (credentials: "include"), so the API knows who is signed in.
+// Every call that changes data also sends an anti-forgery (CSRF) token in the X-CSRF-TOKEN header.
 async function request(method, path, body) {
-    const safeMethod = SAFE_METHODS.includes(method.toUpperCase());
-    // Price suggestion is a public calculation, not a state-changing write.
-    const needsAntiforgery = !safeMethod && path !== "/listings/price-suggestion";
     const options = { method, headers: {}, credentials: "include" };
-
-    if (needsAntiforgery) {
-        let csrfResponse;
-        try {
-            csrfResponse = await fetch(API_URL + "/auth/csrf", {
-                method: "GET",
-                credentials: "include",
-                cache: "no-store"
-            });
-        } catch {
-            throw new Error(API_UNREACHABLE_MESSAGE);
-        }
-
-        if (!csrfResponse.ok) {
-            throw new Error("Could not establish a secure request. Refresh the page and try again.");
-        }
-
-        const csrf = await csrfResponse.json();
-        options.headers["X-CSRF-TOKEN"] = csrf.requestToken;
+    // Price suggestion is a public calculation, not a state-changing write, so it needs no token.
+    const needsCsrf = !READ_METHODS.includes(method.toUpperCase()) && path !== "/listings/price-suggestion";
+    if (needsCsrf) {
+        options.headers["X-CSRF-TOKEN"] = await getCsrfToken();
     }
-
     if (body !== undefined) {
         options.headers["Content-Type"] = "application/json";
         options.body = JSON.stringify(body);
     }
-    let response;
+
+    const response = await send(API_URL + path, options);
+    if (response.status === 204) return null;
+    const data = await response.json().catch(() => null);
+    if (!response.ok) throw errorFrom(response.status, data);
+    return data;
+}
+
+// fetch, but a network failure becomes a readable error.
+async function send(url, options) {
     try {
-        response = await fetch(API_URL + path, options);
+        return await fetch(url, options);
     } catch {
         throw fail(API_UNREACHABLE_MESSAGE, 0, "Network.Unreachable");
     }
-    if (response.status === 204) return null;
-    const data = await response.json().catch(() => null);
+}
+
+async function getCsrfToken() {
+    const response = await send(API_URL + "/auth/csrf", { method: "GET", credentials: "include", cache: "no-store" });
     if (!response.ok) {
-        const prefix = HTTP_ERROR_MESSAGES[response.status] || "The request failed.";
-        const apiMessage = data && data.message ? data.message : null;
-        throw fail(apiMessage ? prefix + " " + apiMessage : prefix, response.status, data && data.code, apiMessage);
+        throw fail("Could not establish a secure request. Refresh the page and try again.", response.status, "Security.CsrfUnavailable");
     }
-    return data;
+    const csrf = await response.json();
+    return csrf.requestToken;
+}
+
+// Turns the API answer { code, message } into an Error with a friendly text.
+function errorFrom(status, data) {
+    const prefix = HTTP_ERROR_MESSAGES[status] || "The request failed.";
+    const apiMessage = data?.message || null;
+    return fail(apiMessage ? prefix + " " + apiMessage : prefix, status, data?.code, apiMessage);
 }
 
 // ---------- Members ----------
@@ -100,10 +100,10 @@ export const suggestPrice = (data) => request("POST", "/listings/price-suggestio
 export const createListing = (listing) => request("POST", "/listings", listing);
 export const updateListing = (id, listing) => request("PUT", "/listings/" + id, listing);
 export const deleteListing = (id) => request("DELETE", "/listings/" + id);
+// The seller is the signed-in member: the API reads it from the session cookie, not from the body.
 export const publishListing = (id) => request("POST", "/listings/" + id + "/publish");
 export const unpublishListing = (id) => request("POST", "/listings/" + id + "/unpublish");
-export const confirmSale = (id, soldPrice) =>
-    request("POST", "/listings/" + id + "/confirm-sale", { soldPrice });
+export const confirmSale = (id, soldPrice) => request("POST", "/listings/" + id + "/confirm-sale", { soldPrice });
 
 // ---------- Reservations (T7) ----------
 export const getMyReservations = () => request("GET", "/me/reservations");

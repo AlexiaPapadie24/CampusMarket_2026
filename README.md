@@ -630,6 +630,7 @@ was added will need a planned schema migration or a fresh database before it can
 | Forbidden | 403 Forbidden |
 | Not found | 404 Not Found |
 | Conflict / concurrency | 409 Conflict |
+| Unexpected exception | 500 with a `ProblemDetails` body (no stack trace) — `AddProblemDetails()` + `UseExceptionHandler()` |
 
 ### Example — price suggestion
 
@@ -790,6 +791,7 @@ and exits with code `2` when the model loses, so a regression is never hidden.
 | **Unit** | Domain rules R1–R7; handlers with hand-written fake repositories; 48h expiry; validation and response mapping; in-memory R8 transition | xUnit, hand-written fakes, `FixedTimeProvider` |
 | **Integration** | Real SQLite through `WebApplicationFactory`: HTTP CRUD persistence, duplicate email, reservation flow, and **R8 concurrency** (two parallel reservations → exactly one `201` and one `409`) | xUnit, `WebApplicationFactory` |
 | **API** | Every implemented endpoint: happy path and main error cases | Postman collections |
+| **Frontend** | `api.js` (query string, session cookie, CSRF header, error messages) and the client-side domain rules; ESLint with `react-hooks` | `node --test`, ESLint; CI job `.github/workflows/frontend.yml` runs `npm ci --ignore-scripts`, `npm run lint`, `npm test`, `npm run build` |
 | **AI** | ML.NET endpoint contract, log-target score conversion, real-sales reader, comparable-price fallback, missing/invalid model fallback; model quality by the Train tool | xUnit, Train tool |
 
 **Unit tests and coverage.** Run `dotnet test tests/CampusMarket.UnitTests/CampusMarket.UnitTests.csproj` to execute the suite.

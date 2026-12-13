@@ -5,23 +5,24 @@ namespace CampusMarket.Api.Features.Reservations.CancelReservation;
 
 public static class CancelReservationEndpoint
 {
-    public static IEndpointRouteBuilder MapCancelReservationEndpoint(this IEndpointRouteBuilder app)
+    // POST /api/v1/reservations/{id}/cancel
+    public static RouteGroupBuilder MapCancelReservationEndpoint(this RouteGroupBuilder group)
     {
-        app.MapPost(ApiRoutes.For("/reservations/{id:guid}/cancel"), async (
-            Guid id,
-            HttpContext context,
-            CancelReservationHandler handler,
-            CancellationToken cancellationToken) =>
-        {
-            if (!context.User.TryGetMemberId(out var buyerId))
-                return TypedResults.Unauthorized();
+        group.MapPost("reservations/{id:guid}/cancel", HandleAsync)
+            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+        return group;
+    }
 
-            var result = await handler.HandleAsync(new CancelReservationCommand(id, buyerId), cancellationToken);
-            return result.ToHttpResult(reservation => Results.Ok(reservation));
-        })
-        .RequireAuthorization()
-        .AddEndpointFilter<AntiforgeryEndpointFilter>();
+    private static async Task<IResult> HandleAsync(
+        Guid id,
+        HttpContext context,
+        CancelReservationHandler handler,
+        CancellationToken cancellationToken)
+    {
+        if (!context.User.TryGetMemberId(out var buyerId))
+            return TypedResults.Unauthorized();
 
-        return app;
+        var result = await handler.HandleAsync(new CancelReservationCommand(id, buyerId), cancellationToken);
+        return result.ToHttpResult(reservation => Results.Ok(reservation));
     }
 }

@@ -8,6 +8,8 @@ noticeboard, seller screens, member messaging and the advisory price guide, plus
 2. In this folder, once: `npm install`
 3. `npm run dev`, then open http://localhost:5173
 
+Checks (the same ones the `Frontend` GitHub workflow runs): `npm run lint` (ESLint), `npm test` (node --test), `npm run build`.
+
 Port 5173 is in the API's `Cors:AllowedOrigins` (`appsettings.json`).
 
 The repository includes a sanitized SQLite template with sample member profiles and listings, but no sign-in accounts. On a fresh checkout, copy it once to the ignored local database before starting the API:
@@ -40,10 +42,11 @@ Register with your own email to test authentication. The local database is ignor
 | `/confirm-email`, `/recover-password` | Email confirmation and password recovery | `/api/v1/auth/confirm-email`, `/api/v1/auth/forgot-password`, `/api/v1/auth/reset-password` |
 
 ## Files
-- `src/api.js` – API calls with cookie/anti-forgery handling for every state-changing request, readable messages from `{ code, message }`
+- `src/api.js` – API calls; every call sends the session cookie, every write also sends the anti-forgery token; readable messages from `{ code, message }`
 - `src/constants.js` – categories, conditions, price format, discount, the look of each flyer
 - `src/auth/AuthContext.jsx` – current account session
-- `src/components/Layout.jsx` – masthead, account controls, and navigation
+- `src/components/Layout.jsx` – masthead and account controls
+- `src/components/MainNav.jsx` – screen tabs; on phones they fold into a hamburger "Menu" button
 - `src/components/Flyer.jsx` – one listing drawn as a flyer (used on the board and in the live preview)
 - `src/components/PriceChat.jsx` – bottom-right price-guide helper popup (open/close, messages, quick questions)
 - `src/priceGuideChat.js` – deterministic answers used by the helper; no external chatbot service
