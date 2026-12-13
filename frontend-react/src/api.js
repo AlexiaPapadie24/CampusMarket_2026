@@ -22,16 +22,15 @@ function fail(message, status, code, apiMessage) {
     return error;
 }
 
-async function request(method, path, body) {
-    const isAuthRequest = path.startsWith("/auth/");
-    const isMessageRequest = path.includes("/messages");
-    const isReservationRequest = path.includes("/reservations");
-    const usesSession = isAuthRequest || isMessageRequest || isReservationRequest;
-    const needsAntiforgery = isAuthRequest || ((isMessageRequest || isReservationRequest) && !["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase()));
-    const options = { method, headers: {} };
-    if (usesSession) options.credentials = "include";
+const SAFE_METHODS = ["GET", "HEAD", "OPTIONS"];
 
-    if (needsAntiforgery && !["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase())) {
+async function request(method, path, body) {
+    const safeMethod = SAFE_METHODS.includes(method.toUpperCase());
+    // Price suggestion is a public calculation, not a state-changing write.
+    const needsAntiforgery = !safeMethod && path !== "/listings/price-suggestion";
+    const options = { method, headers: {}, credentials: "include" };
+
+    if (needsAntiforgery) {
         let csrfResponse;
         try {
             csrfResponse = await fetch(API_URL + "/auth/csrf", {
@@ -101,10 +100,10 @@ export const suggestPrice = (data) => request("POST", "/listings/price-suggestio
 export const createListing = (listing) => request("POST", "/listings", listing);
 export const updateListing = (id, listing) => request("PUT", "/listings/" + id, listing);
 export const deleteListing = (id) => request("DELETE", "/listings/" + id);
-export const publishListing = (id, sellerId) => request("POST", "/listings/" + id + "/publish", { sellerId });
-export const unpublishListing = (id, sellerId) => request("POST", "/listings/" + id + "/unpublish", { sellerId });
-export const confirmSale = (id, sellerId, soldPrice) =>
-    request("POST", "/listings/" + id + "/confirm-sale", { sellerId, soldPrice });
+export const publishListing = (id) => request("POST", "/listings/" + id + "/publish");
+export const unpublishListing = (id) => request("POST", "/listings/" + id + "/unpublish");
+export const confirmSale = (id, soldPrice) =>
+    request("POST", "/listings/" + id + "/confirm-sale", { soldPrice });
 
 // ---------- Reservations (T7) ----------
 export const getMyReservations = () => request("GET", "/me/reservations");

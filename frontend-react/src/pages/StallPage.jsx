@@ -55,7 +55,7 @@ export default function StallPage() {
     function submitSale(e, listing) {
         e.preventDefault();
         const price = Number(soldPrices[listing.id] ?? listing.askingPrice);
-        void run(listing.id, () => confirmSale(listing.id, memberId, price), "Sale confirmed.");
+        void run(listing.id, () => confirmSale(listing.id, price), "Sale confirmed.");
     }
 
     if (!memberId) {
@@ -109,13 +109,13 @@ export default function StallPage() {
                                                 )}
                                                 {listing.status === "Draft" && (
                                                     <button className="btn btn-small btn-ink" type="button"
-                                                            onClick={() => run(listing.id, () => publishListing(listing.id, memberId), "Pinned to the board. Everyone can see it now.")}>
+                                                            onClick={() => run(listing.id, () => publishListing(listing.id), "Pinned to the board. Everyone can see it now.")}>
                                                         Pin to board
                                                     </button>
                                                 )}
                                                 {listing.status === "Active" && (
                                                     <button className="btn btn-small" type="button"
-                                                            onClick={() => run(listing.id, () => unpublishListing(listing.id, memberId), "Taken down. It is a draft again, only you can see it.")}>
+                                                            onClick={() => run(listing.id, () => unpublishListing(listing.id), "Taken down. It is a draft again, only you can see it.")}>
                                                         Take down
                                                     </button>
                                                 )}

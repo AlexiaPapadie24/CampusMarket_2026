@@ -22,6 +22,11 @@ public sealed class DeleteListingHandler : ICommandHandler<DeleteListingCommand>
         if (!listing.IsSuccess)
             return Result.Failure(listing.Error!);
 
+        if (listing.Value.SellerId != command.SellerId)
+            return Result.Failure(Error.Forbidden(
+                "Listing.NotOwner",
+                "Only the owner of the listing can delete it."));
+
         // The domain rejects Reserved/Sold with Listing.NotEditable (409).
         var editable = listing.Value.EnsureEditable();
         if (!editable.IsSuccess)

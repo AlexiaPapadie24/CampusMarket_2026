@@ -29,6 +29,9 @@ builder.AddPersistence();
 // Browser authentication uses Identity-backed SQLite accounts and cookie sessions.
 builder.Services.AddAuthServices(builder.Configuration, builder.Environment);
 
+// Unhandled failures become RFC 7807 ProblemDetails instead of leaking stack traces.
+builder.Services.AddProblemDetails();
+
 // Members: every handler registered against its CQRS interface.
 builder.Services.AddMembersHandlers();
 
@@ -53,6 +56,15 @@ var app = builder.Build();
 
 // Load the ML.NET artifact once at startup. A missing or invalid file degrades to the baseline.
 _ = app.Services.GetRequiredService<IPriceSuggester>();
+
+app.UseExceptionHandler();
+
+// HTTPS and HSTS are enforced outside Development; local HTTP development keeps working.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
 
 app.UseCors();
 app.UseRateLimiter();

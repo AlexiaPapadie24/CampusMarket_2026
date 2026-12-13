@@ -9,7 +9,7 @@ public static class GetListingByIdEndpoint
     // GET /api/v1/listings/{id}
     public static RouteGroupBuilder MapGetListingByIdEndpoint(this RouteGroupBuilder group)
     {
-        group.MapGet("{id:guid}", HandleAsync);
+        group.MapGet("{id:guid}", HandleAsync).AllowAnonymous();
         return group;
     }
 

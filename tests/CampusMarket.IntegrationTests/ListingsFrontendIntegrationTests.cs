@@ -16,14 +16,14 @@ public sealed class ListingsFrontendIntegrationTests
     public async Task Given_ReservedListing_When_SellerConfirmsSale_Then_ReturnsOkAndPersistsSoldPrice()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
-        var sellerId = await CreateMemberAsync(factory.Client, "Sale Seller", "sale-seller@example.edu");
+        var seller = await factory.CreateMemberAsync("Sale Seller", "sale-seller@example.edu");
         var buyer = await factory.CreateMemberAsync("Sale Buyer", "sale-buyer@example.edu");
-        var listingId = await CreateListingAsync(factory.Client, sellerId, "Sale Persistence");
-        await PublishAndReserveAsync(factory.Client, listingId, sellerId, buyer.Client);
+        var listingId = await CreateListingAsync(seller.Client, "Sale Persistence");
+        await PublishAndReserveAsync(seller.Client, buyer.Client, listingId);
 
-        using var response = await factory.Client.PostAsJsonAsync(
+        using var response = await seller.Client.PostAsJsonWithCsrfAsync(
             $"/api/v1/listings/{listingId}/confirm-sale",
-            new { sellerId, soldPrice = 15.50m });
+            new { soldPrice = 15.50m });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -44,26 +44,26 @@ public sealed class ListingsFrontendIntegrationTests
     public async Task Given_InvalidRequests_When_ConfirmingSale_Then_ReturnsMatchingErrorStatus()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
-        var sellerId = await CreateMemberAsync(factory.Client, "Error Seller", "error-seller@example.edu");
+        var seller = await factory.CreateMemberAsync("Error Seller", "error-seller@example.edu");
         var buyer = await factory.CreateMemberAsync("Error Buyer", "error-buyer@example.edu");
-        var listingId = await CreateListingAsync(factory.Client, sellerId, "Sale Errors");
+        var listingId = await CreateListingAsync(seller.Client, "Sale Errors");
 
         // 404 – the listing does not exist
-        await AssertConfirmSaleFailsAsync(factory.Client, Guid.NewGuid(), sellerId, 10m,
+        await AssertConfirmSaleFailsAsync(seller.Client, Guid.NewGuid(), 10m,
             HttpStatusCode.NotFound, "Listing.NotFound");
 
         // 409 – a draft is not reserved
-        await AssertConfirmSaleFailsAsync(factory.Client, listingId, sellerId, 10m,
+        await AssertConfirmSaleFailsAsync(seller.Client, listingId, 10m,
             HttpStatusCode.Conflict, "Listing.NotReserved");
 
-        await PublishAndReserveAsync(factory.Client, listingId, sellerId, buyer.Client);
+        await PublishAndReserveAsync(seller.Client, buyer.Client, listingId);
 
         // 403 – only the seller can confirm
-        await AssertConfirmSaleFailsAsync(factory.Client, listingId, buyer.Id, 10m,
+        await AssertConfirmSaleFailsAsync(buyer.Client, listingId, 10m,
             HttpStatusCode.Forbidden, "Listing.NotOwner");
 
         // 400 – the sold price must be greater than zero
-        await AssertConfirmSaleFailsAsync(factory.Client, listingId, sellerId, 0m,
+        await AssertConfirmSaleFailsAsync(seller.Client, listingId, 0m,
             HttpStatusCode.BadRequest, "Listing.SoldPriceInvalid");
     }
 
@@ -71,14 +71,14 @@ public sealed class ListingsFrontendIntegrationTests
     public async Task Given_SellerId_When_GettingListings_Then_ReturnsTheSellersDraftsToo()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
-        var sellerId = await CreateMemberAsync(factory.Client, "Draft Seller", "draft-seller@example.edu");
-        var listingId = await CreateListingAsync(factory.Client, sellerId, "Only A Draft");
+        var seller = await factory.CreateMemberAsync("Draft Seller", "draft-seller@example.edu");
+        var listingId = await CreateListingAsync(seller.Client, "Only A Draft");
 
         using var publicResponse = await factory.Client.GetAsync("/api/v1/listings");
         var publicBody = await publicResponse.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(0, publicBody.GetProperty("totalCount").GetInt32());
 
-        using var sellerResponse = await factory.Client.GetAsync($"/api/v1/listings?sellerId={sellerId}");
+        using var sellerResponse = await seller.Client.GetAsync($"/api/v1/listings?sellerId={seller.Id}");
         Assert.Equal(HttpStatusCode.OK, sellerResponse.StatusCode);
         var sellerBody = await sellerResponse.Content.ReadFromJsonAsync<JsonElement>();
         var item = Assert.Single(sellerBody.GetProperty("items").EnumerateArray().ToList());
@@ -104,41 +104,34 @@ public sealed class ListingsFrontendIntegrationTests
     }
 
     private static async Task AssertConfirmSaleFailsAsync(
-        HttpClient client, Guid listingId, Guid sellerId, decimal soldPrice,
+        HttpClient client, Guid listingId, decimal soldPrice,
         HttpStatusCode expectedStatus, string expectedCode)
     {
-        using var response = await client.PostAsJsonAsync(
+        using var response = await client.PostAsJsonWithCsrfAsync(
             $"/api/v1/listings/{listingId}/confirm-sale",
-            new { sellerId, soldPrice });
+            new { soldPrice });
         Assert.Equal(expectedStatus, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(expectedCode, body.GetProperty("code").GetString());
     }
 
-    private static async Task PublishAndReserveAsync(HttpClient client, Guid listingId, Guid sellerId, HttpClient buyerClient)
+    private static async Task PublishAndReserveAsync(HttpClient sellerClient, HttpClient buyerClient, Guid listingId)
     {
-        using var publishResponse = await client.PostAsJsonAsync($"/api/v1/listings/{listingId}/publish", new { sellerId });
+        using var publishResponse = await sellerClient.PostAsJsonWithCsrfAsync(
+            $"/api/v1/listings/{listingId}/publish", null);
         Assert.Equal(HttpStatusCode.OK, publishResponse.StatusCode);
 
-        using var reserveResponse = await buyerClient.PostAsJsonWithCsrfAsync($"/api/v1/listings/{listingId}/reservations", null);
+        using var reserveResponse = await buyerClient.PostAsJsonWithCsrfAsync(
+            $"/api/v1/listings/{listingId}/reservations", null);
         Assert.Equal(HttpStatusCode.Created, reserveResponse.StatusCode);
     }
 
-    private static async Task<Guid> CreateMemberAsync(HttpClient client, string name, string email)
+    private static async Task<Guid> CreateListingAsync(HttpClient client, string title)
     {
-        using var response = await client.PostAsJsonAsync("/api/v1/members", new { name, email });
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        return body.GetProperty("id").GetGuid();
-    }
-
-    private static async Task<Guid> CreateListingAsync(HttpClient client, Guid sellerId, string title)
-    {
-        using var response = await client.PostAsJsonAsync(
+        using var response = await client.PostAsJsonWithCsrfAsync(
             "/api/v1/listings",
             new
             {
-                sellerId,
                 title,
                 category = "Textbooks",
                 condition = "Good",

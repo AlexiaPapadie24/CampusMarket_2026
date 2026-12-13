@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using CampusMarket.Api.Common;
 using CampusMarket.Api.Features.Auth;
 
@@ -32,7 +31,7 @@ public static class MessagesEndpoints
         MessagesHandler handler,
         CancellationToken cancellationToken)
     {
-        if (!TryGetMemberId(context.User, out var memberId))
+        if (!context.User.TryGetMemberId(out var memberId))
             return TypedResults.Unauthorized();
 
         var result = await handler.GetForListingAsync(id, memberId, cancellationToken);
@@ -46,7 +45,7 @@ public static class MessagesEndpoints
         MessagesHandler handler,
         CancellationToken cancellationToken)
     {
-        if (!TryGetMemberId(context.User, out var memberId))
+        if (!context.User.TryGetMemberId(out var memberId))
             return TypedResults.Unauthorized();
 
         var result = await handler.SendAsync(id, memberId, request, cancellationToken);
@@ -59,7 +58,7 @@ public static class MessagesEndpoints
         MessagesHandler handler,
         CancellationToken cancellationToken)
     {
-        if (!TryGetMemberId(context.User, out var memberId))
+        if (!context.User.TryGetMemberId(out var memberId))
             return TypedResults.Unauthorized();
 
         var result = await handler.GetConversationsAsync(memberId, cancellationToken);
@@ -73,7 +72,7 @@ public static class MessagesEndpoints
         MessagesHandler handler,
         CancellationToken cancellationToken)
     {
-        if (!TryGetMemberId(context.User, out var memberId))
+        if (!context.User.TryGetMemberId(out var memberId))
             return TypedResults.Unauthorized();
 
         var result = await handler.MarkConversationReadAsync(
@@ -84,7 +83,4 @@ public static class MessagesEndpoints
 
         return result.IsSuccess ? TypedResults.NoContent() : result.Error!.ToHttpResult();
     }
-
-    private static bool TryGetMemberId(ClaimsPrincipal principal, out Guid memberId)
-        => Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out memberId);
 }

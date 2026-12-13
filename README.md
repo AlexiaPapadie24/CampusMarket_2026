@@ -62,8 +62,8 @@ CampusMarket lets students sell and buy used study materials on campus.
 - Browse listings with category and price filters, with paging.
 - Reserve a listing. The reservation holds the item for **48 hours**.
 
-> **Implemented in this iteration:** members CRUD, listings CRUD and publish, reservations with 48h expiry and R8, confirm sale, the ML.NET price suggestion trained from sold listings (demo snapshot) with baseline fallback, and the React frontend.
-> **Planned:** cancel reservation and my reservations (UC8, UC10).
+> **Implemented in this iteration:** members CRUD, listings CRUD and publish, reservations with 48h expiry and R8, cancel reservation, my reservations, confirm sale, buyer-seller chat, the ML.NET price suggestion trained from sold listings (demo snapshot) with baseline fallback, and the React frontend.
+> **Planned:** training the price model on a larger real-sales dataset (UC3).
 
 ### Hard rule
 
@@ -596,27 +596,29 @@ All public routes are versioned under `/api/v1`. The prefix is defined once in
 | `POST` | `/api/v1/members` | CreateMember | 201 | Development-only; Admin role elsewhere |
 | `PUT` | `/api/v1/members/{id}` | UpdateMember | 200 | Admin role required |
 | `DELETE` | `/api/v1/members/{id}` | DeleteMember | 204 | Admin role required |
-| `POST` | `/api/v1/listings` | CreateListing | 201 | Implemented |
-| `GET` | `/api/v1/listings?category=&minPrice=&maxPrice=&search=&sort=&page=&pageSize=&sellerId=` | GetListings | 200 | Implemented (`sort`: `title`, `price`, `price-desc`, `discount`) |
-| `GET` | `/api/v1/listings/{id}` | GetListingById | 200 | Implemented |
-| `PUT` | `/api/v1/listings/{id}` | UpdateListing | 200 | Implemented |
-| `DELETE` | `/api/v1/listings/{id}` | DeleteListing | 204 | Implemented |
-| `POST` | `/api/v1/listings/{id}/publish` | PublishListing | 200 | Implemented |
-| `POST` | `/api/v1/listings/{id}/unpublish` | UnpublishListing | 200 | Implemented (Active → Draft) |
-| `POST` | `/api/v1/listings/{id}/reservations` | ReserveListing | 201 | Implemented |
+| `POST` | `/api/v1/listings` | CreateListing | 201 | Member session + CSRF |
+| `GET` | `/api/v1/listings?category=&minPrice=&maxPrice=&search=&sort=&page=&pageSize=` | GetListings | 200 | Public (`sort`: `title`, `price`, `price-desc`, `discount`) |
+| `GET` | `/api/v1/listings?sellerId=` | GetListings | 200 | Owner session required (drafts included) |
+| `GET` | `/api/v1/listings/{id}` | GetListingById | 200 | Public |
+| `PUT` | `/api/v1/listings/{id}` | UpdateListing | 200 | Owner session + CSRF |
+| `DELETE` | `/api/v1/listings/{id}` | DeleteListing | 204 | Owner session + CSRF |
+| `POST` | `/api/v1/listings/{id}/publish` | PublishListing | 200 | Owner session + CSRF |
+| `POST` | `/api/v1/listings/{id}/unpublish` | UnpublishListing | 200 | Owner session + CSRF (Active → Draft) |
+| `POST` | `/api/v1/listings/{id}/reservations` | ReserveListing | 201 | Member session + CSRF |
+| `POST` | `/api/v1/reservations/{id}/cancel` | CancelReservation | 200 | Buyer session + CSRF |
+| `POST` | `/api/v1/listings/{id}/confirm-sale` | ConfirmSale | 200 | Owner session + CSRF |
+| `GET` | `/api/v1/me/reservations` | GetMyReservations | 200 | Member session |
+| `POST` | `/api/v1/listings/price-suggestion` | SuggestPrice (ML.NET + baseline fallback) | 200 | Public |
 
-Auth state-changing requests require a request token from `GET /api/v1/auth/csrf` in the
-`X-CSRF-TOKEN` header. Confirmation and password-reset links are sent through Brevo's transactional
-email API; tokens are not returned by the API or shown in the UI. The Brevo API key belongs in .NET
-User Secrets or environment variables, never in `appsettings.json`. After email confirmation, the API
-starts a cookie session. Listing and reservation routes are intentionally unchanged and do not yet
-require the member auth cookie.
+The API uses a deny-by-default policy for business routes: listing and reservation writes require
+an authenticated member cookie, and the seller/buyer identity is read from `ClaimTypes.NameIdentifier`.
+Owner-only operations return `403` when another member tries them. Every state-changing request in the
+browser flow also requires a request token from `GET /api/v1/auth/csrf` in the `X-CSRF-TOKEN` header.
+Confirmation and password-reset links are sent through Brevo's transactional email API; tokens are
+not returned by the API or shown in the UI. The Brevo API key belongs in .NET User Secrets or
+environment variables, never in `appsettings.json`. After email confirmation, the API starts a cookie session.
 The schema is initialized with `EnsureCreated`; an existing SQLite file created before Identity
 was added will need a planned schema migration or a fresh database before it can store accounts.
-| `POST` | `/api/v1/reservations/{id}/cancel` | CancelReservation | 200 | Planned |
-| `POST` | `/api/v1/listings/{id}/confirm-sale` | ConfirmSale | 200 | Implemented |
-| `GET` | `/api/v1/members/{id}/reservations` | GetMyReservations | 200 | Planned |
-| `POST` | `/api/v1/listings/price-suggestion` | SuggestPrice (ML.NET + baseline fallback) | 200 | Implemented |
 
 `pageSize` is capped at 100; values below 1 fall back to the default of 20.
 
@@ -796,6 +798,11 @@ Restore the report tool once with `dotnet tool restore`, then run `dotnet tool r
 Open `tests/CampusMarket.UnitTests/TestResults/coverage/report/index.html` in a browser to inspect coverage per class.
 Every exclusion, with its justification, is listed in `docs/coverage/EXCLUSIONS.md`.
 
+**Security checks.** Integration tests cover `401` for every protected write route, `403` for non-owner
+updates/deletes/cancels, anti-forgery rejection, and the fact that a forged `sellerId` in the request
+body is ignored. HTTPS redirection, HSTS and ProblemDetails are enabled outside Development.
+Dependabot checks NuGet, npm and GitHub Actions weekly.
+
 ---
 
 ## 11. Project Plan
@@ -877,7 +884,7 @@ gantt
 | Maximum active reservations per buyer | 3 |
 | Categories | Textbooks, ProblemSets, Laptops, LabEquipment, Other |
 | ML.NET on `net11.0` | Verified with `Microsoft.ML` 6.0.0 and `Microsoft.ML.FastTree` 6.0.0 |
-| Member account authentication | ASP.NET Core Identity with email confirmation and HttpOnly cookie sessions; listing routes retain their existing `memberId` contract |
+| Member account authentication | ASP.NET Core Identity with email confirmation and HttpOnly cookie sessions; listing and reservation routes use that cookie for identity and ownership checks |
 
 ---
 
@@ -888,6 +895,7 @@ gantt
 1. **Run the API.** From the repository root, run `dotnet run --project src/CampusMarket.Api`. The API listens on `http://localhost:5080`, and every route starts with `/api/v1`. SQLite is the default provider; configure `ConnectionStrings__CampusMarket` to select the database file.
 2. **Import the Postman collections.** In Postman, choose **Import** and select all the collection files from the `postman/` folder (`CampusMarket.postman_collection.json`, `CampusMarket.Listings.postman_collection.json` and `CampusMarket.EFCore-SQLite-Demo.postman_collection.json`). Each collection already sets `baseUrl` to `http://localhost:5080`.
 3. **Run the requests.** With the API running, open a collection folder and send its requests from top to bottom, because the `Setup` requests create the data the later ones use. To run everything at once, right-click a collection, choose **Run collection** and press **Run**; every request has tests that report pass or fail.
+   > **Authenticated writes:** the Postman collections predate the security fix. Public reads still run, but create/update/publish/reserve/confirm requests now require a signed-in member cookie and `X-CSRF-TOKEN`. Use the React app or the integration tests for those flows; the collections would need a real email-confirmed account to authenticate.
 4. **Run the frontend.** In `frontend-react`, run `npm install` once and then `npm run dev`; open `http://localhost:5173`. The React app includes member registration, messaging, seller screens and the price guide at `/#/price-suggestion`.
 5. **Configure email locally.** Create a Brevo API key and verify the sender address in Brevo. Set `AuthEmail:ApiKey` and `AuthEmail:SenderEmail` in .NET User Secrets; never put the API key in source control or the React app. Registration and password reset return `503` until the API key and verified sender are configured. For reliable delivery, use a sender on a domain you own and authenticate that domain with Brevo.
 6. **Retrain the price model (optional).** The repository already contains a model trained on the demo sales snapshot in `campusmarket-demo.db`. To reproduce it, run `dotnet run --project tools/CampusMarket.ModelTrainer -- --db src/CampusMarket.Api/campusmarket-demo.db`; this writes `src/CampusMarket.Api/Models/price-model.zip` and `price-model.metrics.json`. To train on actual sold listings, point `--db` at `src/CampusMarket.Api/campusmarket.db` and keep `--min-real-sales 50`. The API loads the model at startup and falls back to real comparables, then the baseline, if the files are missing. See [9. AI Module — SuggestPrice](#9-ai-module--suggestprice).
