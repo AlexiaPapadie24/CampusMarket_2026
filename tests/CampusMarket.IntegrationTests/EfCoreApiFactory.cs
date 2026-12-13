@@ -79,7 +79,7 @@ internal sealed class EfCoreApiFactory : WebApplicationFactory<Program>, IAsyncD
 
                 await using var scope = factory.Services.CreateAsyncScope();
                 var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-                await database.Database.EnsureCreatedAsync();
+                await database.Database.MigrateAsync();
 
                 return factory;
             }

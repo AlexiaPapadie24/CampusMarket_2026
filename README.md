@@ -558,7 +558,7 @@ CampusMarket/
 │       ├── Features/
 │       │   ├── Members/         CreateMember, GetMembers, GetMemberById, UpdateMember, DeleteMember
 │       │   ├── Listings/        CreateListing, GetListings, GetListingById, UpdateListing, DeleteListing, PublishListing, ConfirmSale, SuggestPrice
-│       │   └── Reservations/    ReserveListing (CancelReservation, GetMyReservations planned)
+│       │   └── Reservations/    ReserveListing, CancelReservation, GetMyReservations
 │       └── Program.cs
 ├── frontend-react/              React app (Vite), pages, components and frontend tests
 ├── tests/
@@ -617,8 +617,10 @@ browser flow also requires a request token from `GET /api/v1/auth/csrf` in the `
 Confirmation and password-reset links are sent through Brevo's transactional email API; tokens are
 not returned by the API or shown in the UI. The Brevo API key belongs in .NET User Secrets or
 environment variables, never in `appsettings.json`. After email confirmation, the API starts a cookie session.
-The schema is initialized with `EnsureCreated`; an existing SQLite file created before Identity
-was added will need a planned schema migration or a fresh database before it can store accounts.
+The API applies the versioned EF Core migrations at startup. Existing SQLite files created with
+`EnsureCreated` are adopted when their existing tables match a known CampusMarket schema, then
+upgraded with the missing Identity and messaging migrations without deleting persisted listings,
+members, or reservations. Back up the database before deploying schema changes.
 
 `pageSize` is capped at 100; values below 1 fall back to the default of 20.
 

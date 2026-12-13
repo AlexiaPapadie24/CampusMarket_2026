@@ -117,7 +117,7 @@ public sealed class MessagesEndpointsTests
     }
 
     [Fact]
-    public async Task GivenExistingDatabaseWithoutMessagesTable_WhenInitializing_ThenAddsTableWithoutRemovingMembers()
+    public async Task GivenExistingEnsureCreatedDatabase_WhenMigrating_ThenAddsMessagesAndKeepsMembers()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
         await factory.CreateMemberAsync("Existing Member", "existing-member@example.edu");
@@ -125,6 +125,14 @@ public sealed class MessagesEndpointsTests
         await using var scope = factory.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<CampusMarket.Api.Infrastructure.Ef.AppDbContext>();
         await database.Database.ExecuteSqlRawAsync("""DROP TABLE "Messages";""");
+        await database.Database.ExecuteSqlRawAsync("""DROP TABLE "AspNetRoleClaims";""");
+        await database.Database.ExecuteSqlRawAsync("""DROP TABLE "AspNetUserClaims";""");
+        await database.Database.ExecuteSqlRawAsync("""DROP TABLE "AspNetUserLogins";""");
+        await database.Database.ExecuteSqlRawAsync("""DROP TABLE "AspNetUserRoles";""");
+        await database.Database.ExecuteSqlRawAsync("""DROP TABLE "AspNetUserTokens";""");
+        await database.Database.ExecuteSqlRawAsync("""DROP TABLE "AspNetRoles";""");
+        await database.Database.ExecuteSqlRawAsync("""DROP TABLE "AspNetUsers";""");
+        await database.Database.ExecuteSqlRawAsync("""DROP TABLE "__EFMigrationsHistory";""");
 
         var initializer = new CampusMarket.Api.Infrastructure.Ef.EfDatabaseInitializer(
             factory.Services.GetRequiredService<IServiceScopeFactory>());
@@ -132,10 +140,11 @@ public sealed class MessagesEndpointsTests
 
         Assert.Equal(1, await database.Members.CountAsync());
         Assert.Empty(await database.Messages.ToListAsync());
+        Assert.Equal(4, (await database.Database.GetAppliedMigrationsAsync()).Count());
     }
 
     [Fact]
-    public async Task GivenExistingMessagesTableWithoutReadAt_WhenInitializing_ThenAddsReadAtColumn()
+    public async Task GivenExistingMessagesTableWithoutReadAt_WhenMigrating_ThenAddsReadAtColumn()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
 
@@ -153,6 +162,7 @@ public sealed class MessagesEndpointsTests
                 "SentAt" TEXT NOT NULL
             );
             """);
+        await database.Database.ExecuteSqlRawAsync("""DROP TABLE "__EFMigrationsHistory";""");
 
         var initializer = new CampusMarket.Api.Infrastructure.Ef.EfDatabaseInitializer(
             factory.Services.GetRequiredService<IServiceScopeFactory>());
