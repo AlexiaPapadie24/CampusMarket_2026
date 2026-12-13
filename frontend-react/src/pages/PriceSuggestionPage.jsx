@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { suggestPrice } from "../api.js";
+import PriceChat from "../components/PriceChat.jsx";
 import { CATEGORIES, CONDITIONS, formatPrice } from "../constants.js";
 
 const EMPTY_FORM = {
@@ -149,9 +150,9 @@ export default function PriceSuggestionPage() {
 
                         <p className="price-guide-source">
                             {result.mode === "model"
-                                ? "Estimated by the ML.NET FastTree model; the range uses the RMSE measured on its test set."
+                                ? "Estimated by the ML.NET FastTree model trained on sold listings; the range uses the RMSE measured on its test set."
                                 : result.sampleSize > 0
-                                    ? `Based on ${result.sampleSize} comparable ${result.sampleSize === 1 ? "listing" : "listings"} in this category, adjusted for condition.`
+                                    ? `Based on ${result.sampleSize} comparable ${result.sampleSize === 1 ? "listing" : "listings"} in this category, adjusted for condition and age.`
                                     : "No comparable sales yet; using the condition and age baseline."}
                         </p>
                         <p className="price-guide-disclaimer">
@@ -166,6 +167,8 @@ export default function PriceSuggestionPage() {
                     </div>
                 )}
             </div>
+
+            <PriceChat result={result} />
         </div>
     );
 }
