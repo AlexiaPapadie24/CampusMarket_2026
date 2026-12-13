@@ -199,7 +199,8 @@ public static class ModelTrainer
             .ToList();
     }
 
-    private static IEstimator<ITransformer> BuildPipeline(MLContext mlContext, Candidate candidate)
+        private static EstimatorChain<RegressionPredictionTransformer<FastTreeRegressionModelParameters>> BuildPipeline(
+        MLContext mlContext, Candidate candidate)
     {
         IEstimator<ITransformer> pipeline = mlContext.Transforms.Categorical.OneHotEncoding(
                 outputColumnName: "CategoryEncoded",
