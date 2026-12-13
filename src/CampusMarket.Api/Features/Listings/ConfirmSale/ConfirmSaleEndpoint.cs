@@ -14,7 +14,8 @@ public static class ConfirmSaleEndpoint
         return group;
     }
 
-    private static async Task<Results<Ok<ListingResponse>, BadRequest<ErrorPayload>, JsonHttpResult<ErrorPayload>, NotFound<ErrorPayload>, Conflict<ErrorPayload>, UnauthorizedHttpResult>>
+    // internal (not private) so the unit tests can call it directly, e.g. with no signed-in user.
+    internal static async Task<Results<Ok<ListingResponse>, BadRequest<ErrorPayload>, JsonHttpResult<ErrorPayload>, NotFound<ErrorPayload>, Conflict<ErrorPayload>, UnauthorizedHttpResult>>
         HandleAsync(
             Guid id,
             ConfirmSaleRequest request,
