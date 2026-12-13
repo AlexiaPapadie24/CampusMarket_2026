@@ -170,7 +170,7 @@ public sealed class MessagesEndpointsTests
 
         Assert.Equal(1, await database.Members.CountAsync());
         Assert.Empty(await database.Messages.ToListAsync());
-        Assert.Equal(4, (await database.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(5, (await database.Database.GetAppliedMigrationsAsync()).Count()); // + AddOffers
     }
 
     [Fact]

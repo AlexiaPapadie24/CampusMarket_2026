@@ -3,6 +3,7 @@ import { Link, useOutletContext } from "react-router-dom";
 import { getListings } from "../api.js";
 import { CATEGORIES } from "../constants.js";
 import Flyer from "../components/Flyer.jsx";
+import { useBreezeOnScroll } from "../animations.js";
 
 const PAGE_SIZE = 12; // divides by 4, 3 and 2 columns, so full pages have full rows
 
@@ -125,7 +126,11 @@ function SortPicker({ value, onPick }) {
 }
 
 // The flyers of one page; on the last page an empty slot invites the user to make a flyer.
+// Hovering a flyer makes it flutter; on a phone, scrolling sends a breeze through all of them.
 function BoardResults({ data, members, intro, lastPage, onClear }) {
+    const boardRef = useRef(null);
+    useBreezeOnScroll(boardRef);
+
     if (data.items.length === 0) {
         return (
             <div className="empty-note">
@@ -138,7 +143,7 @@ function BoardResults({ data, members, intro, lastPage, onClear }) {
 
     const nameOf = (id) => (members.find((m) => m.id === id) || {}).name;
     return (
-        <div className={"board" + (intro ? " intro" : "")}>
+        <div ref={boardRef} className={"board" + (intro ? " intro" : "")}>
             {data.items.map((listing, i) => (
                 <Flyer key={listing.id} listing={listing} sellerName={nameOf(listing.sellerId)}
                        to={"/board/" + listing.id} index={i} />

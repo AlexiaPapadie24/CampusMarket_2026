@@ -125,3 +125,36 @@ test("an unreachable API gives a readable error", async () => {
         return true;
     });
 });
+
+test("makeOffer posts the amount for the listing with a CSRF token", async () => {
+    const calls = fakeFetch(201, { id: "offer-1", status: "Pending" });
+
+    await api.makeOffer("listing-1", 70);
+
+    const offer = calls[1];
+    assert.equal(offer.url, API + "/listings/listing-1/offers");
+    assert.equal(offer.options.method, "POST");
+    assert.equal(offer.options.headers["X-CSRF-TOKEN"], "csrf-123");
+    assert.deepEqual(JSON.parse(offer.options.body), { amount: 70 });
+});
+
+test("the offer answers go to accept, reject and counter", async () => {
+    const calls = fakeFetch(200, { status: "Accepted" });
+
+    await api.acceptOffer("o1");
+    await api.rejectOffer("o1");
+    await api.counterOffer("o1", 85);
+
+    const urls = calls.filter((c) => !c.url.endsWith("/auth/csrf")).map((c) => c.url);
+    assert.deepEqual(urls, [API + "/offers/o1/accept", API + "/offers/o1/reject", API + "/offers/o1/counter"]);
+    assert.deepEqual(JSON.parse(calls.at(-1).options.body), { amount: 85 });
+});
+
+test("getMyOffers is a plain GET", async () => {
+    const calls = fakeFetch(200, []);
+
+    await api.getMyOffers();
+
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, API + "/me/offers");
+});

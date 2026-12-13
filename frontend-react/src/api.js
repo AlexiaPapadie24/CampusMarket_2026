@@ -43,6 +43,14 @@ export const reserveListing = (listingId) =>
 export const cancelReservation = (reservationId) =>
     request("POST", "/reservations/" + reservationId + "/cancel");
 
+// ---------- Offers (price negotiation) ----------
+// The buyer or seller is the signed-in member: the API reads it from the session cookie.
+export const getMyOffers = () => request("GET", "/me/offers");
+export const makeOffer = (listingId, amount) => request("POST", "/listings/" + listingId + "/offers", { amount });
+export const acceptOffer = (offerId) => request("POST", "/offers/" + offerId + "/accept");
+export const rejectOffer = (offerId) => request("POST", "/offers/" + offerId + "/reject");
+export const counterOffer = (offerId, amount) => request("POST", "/offers/" + offerId + "/counter", { amount });
+
 // ---------- Messages (Buyer-Seller Chat) ----------
 export const getListingMessages = (listingId) =>
     request("GET", "/listings/" + listingId + "/messages");

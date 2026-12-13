@@ -27,6 +27,8 @@ public sealed class AppDbContext : IdentityDbContext<CampusMarketIdentityUser, I
 
     public DbSet<Message> Messages => Set<Message>();
 
+    public DbSet<Offer> Offers => Set<Offer>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -34,5 +36,6 @@ public sealed class AppDbContext : IdentityDbContext<CampusMarketIdentityUser, I
         modelBuilder.ApplyConfiguration(new MemberConfiguration());
         modelBuilder.ApplyConfiguration(new ReservationConfiguration());
         modelBuilder.ApplyConfiguration(new MessageConfiguration());
+        modelBuilder.ApplyConfiguration(new OfferConfiguration());
     }
 }

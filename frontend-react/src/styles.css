@@ -654,3 +654,83 @@ a.flyer { color: inherit; text-decoration: none; display: block; }
     .messages-layout { grid-template-columns: 1fr; }
     .conversation-list { max-height: 38vh; }
 }
+
+/* ---------- Offers, suggested price, confirm dialog ---------- */
+/* Same paper as the reserve panel above it, so the two read as one block of actions. */
+.offer-panel { margin-top: 1rem; padding: 1rem 1.2rem; background: #fffef8; border: 2px dashed var(--ink); }
+.offer-panel h3 { margin-top: 0; }
+.offer-panel p { margin: 0 0 10px; }
+.offer-panel p .btn { margin-left: 10px; }
+.offer-form { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.offer-form label, .offer-counter label { display: grid; gap: 4px; font-weight: 700; font-size: .9rem; }
+.offer-form input { width: 140px; padding: 8px 10px; border: 2px solid var(--ink); border-radius: var(--radius-control); background: var(--paper); font-weight: 700; }
+.offer-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.offer-deal { background: var(--yellow); padding: 8px 10px; font-weight: 700; }
+.stall-offers { list-style: none; margin: 10px 0 0; padding: 8px 0 0; border-top: 2px dashed var(--ink-soft); display: grid; gap: 10px; font-size: .88rem; }
+.offer-amount { background: var(--yellow); padding: 0 4px; }
+.offer-counter { display: flex; align-items: flex-end; gap: 6px; margin-top: 6px; }
+.offer-counter input { width: 80px; padding: 4px 7px; border: 2px solid var(--ink); border-radius: 4px; background: var(--paper); font-weight: 700; }
+.offer-note { margin: 8px 0 0; font-size: .85rem; font-weight: 700; color: var(--green); }
+
+.suggest { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; border: 2px dashed var(--ink); border-radius: var(--radius-control); padding: 10px 12px; }
+.suggest b { font-family: var(--display); font-size: 1.5rem; background: var(--yellow); padding: 0 5px; margin: 0 6px; }
+.suggest-label { font-weight: 700; }
+.suggest-range { color: var(--ink-soft); font-size: .88rem; }
+.suggest small { flex-basis: 100%; color: var(--ink-soft); }
+.suggest-idle { margin: 0; color: var(--ink-soft); font-size: .9rem; }
+
+.dialog-backdrop { position: fixed; inset: 0; background: rgba(20, 22, 45, .45); display: grid; place-items: center; z-index: 40; padding: 16px; }
+.dialog { background: var(--paper); border: 3px solid var(--ink); border-radius: var(--radius-card); padding: 22px 24px; max-width: 400px; width: 100%; box-shadow: 8px 8px 0 var(--ink); transform: rotate(-1deg); }
+.dialog h3 { margin: 0 0 8px; font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: 1.6rem; }
+.dialog p { margin: 0 0 18px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.btn-danger-fill { background: var(--red); border-color: var(--red); color: #fff; }
+
+/* ---------- Animations (all turned off by prefers-reduced-motion at the end) ---------- */
+/* Wind on the board: a flyer is pinned at the top, so it swings around the pin. */
+@keyframes flutter {
+    0%, 100% { transform: rotate(var(--tilt, 0deg)) skewY(0deg); }
+    25% { transform: rotate(calc(var(--tilt, 0deg) + 2.5deg)) skewY(-1.2deg); }
+    50% { transform: rotate(calc(var(--tilt, 0deg) - 2deg)) skewY(.8deg); }
+    75% { transform: rotate(calc(var(--tilt, 0deg) + 1deg)) skewY(-.4deg); }
+}
+.flyer { transform-origin: 50% 12px; }
+@media (hover: hover) {
+    .board .flyer:hover { animation: flutter .9s ease-in-out; }
+}
+.board.breeze .flyer { animation: flutter .9s ease-in-out; animation-delay: calc(var(--i, 0) * 40ms); }
+
+/* The SOLD stamp: slams down, the card shakes, ink drops fly out. */
+.mini { position: relative; }
+.sold-stamp {
+    position: absolute; top: 50%; left: 50%; z-index: 3; pointer-events: none;
+    font-family: var(--display); font-weight: 900; font-size: 2.4rem; letter-spacing: .06em; color: var(--red);
+    border: 4px solid var(--red); border-radius: 6px; padding: 0 12px; background: color-mix(in srgb, var(--paper) 30%, transparent);
+    transform: translate(-50%, -50%) rotate(-14deg); mix-blend-mode: multiply;
+    animation: slam .35s cubic-bezier(.3, 1.6, .6, 1) both;
+}
+@keyframes slam { from { transform: translate(-50%, -50%) rotate(-14deg) scale(3); opacity: 0; } }
+.ink-drop { position: absolute; z-index: 2; width: 8px; height: 8px; border-radius: 50%; background: var(--red); pointer-events: none; }
+.mini.shake { animation: shake .3s linear; }
+@keyframes shake {
+    20% { transform: translate(-3px, 1px) rotate(-1deg); }
+    40% { transform: translate(3px, -1px) rotate(1deg); }
+    60% { transform: translate(-2px, 0) rotate(0deg); }
+    80% { transform: translate(2px, 1px) rotate(.5deg); }
+}
+
+/* First sale: paper confetti + a taped note. */
+.confetti { position: fixed; bottom: 0; width: 10px; height: 14px; z-index: 50; pointer-events: none; }
+.sticky-note {
+    position: fixed; top: 90px; right: 24px; z-index: 51; background: var(--yellow); padding: 18px 22px;
+    font-family: var(--display); font-weight: 900; font-size: 1.8rem; text-transform: uppercase; color: var(--ink);
+    transform: rotate(4deg); box-shadow: 0 12px 20px -8px rgba(28, 30, 60, .5);
+    animation: noteIn .45s cubic-bezier(.2, .9, .3, 1.3) both, noteOut .4s ease 3.4s forwards;
+}
+.sticky-note::before { content: ""; position: absolute; top: -10px; left: 50%; width: 70px; height: 22px; margin-left: -35px; background: rgba(255, 255, 255, .55); transform: rotate(-3deg); }
+@keyframes noteIn { from { transform: translateY(-40px) rotate(14deg); opacity: 0; } }
+@keyframes noteOut { to { transform: translateY(-20px) rotate(8deg); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .board .flyer:hover, .board.breeze .flyer, .mini.shake, .sold-stamp, .sticky-note { animation: none; }
+}

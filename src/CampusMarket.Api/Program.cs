@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 using CampusMarket.Api.Features.Auth;
+using CampusMarket.Api.Features.Offers;
 using CampusMarket.Api.Features.Listings;
 using CampusMarket.Api.Features.Listings.SuggestPrice;
 using CampusMarket.Api.Features.Members;
@@ -47,6 +48,9 @@ builder.Services.AddScoped<MessagesHandler>();
 // Listings: every handler registered against its CQRS interface.
 builder.Services.AddListingsHandlers();
 
+// Offers: price negotiation between a buyer and a seller.
+builder.Services.AddOffersHandlers();
+
 // CORS — only the frontend origins listed in appsettings.json (Cors:AllowedOrigins) may call the API.
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
@@ -78,6 +82,7 @@ app.MapMembersEndpoints(app.Environment.IsDevelopment());
 app.MapListingsEndpoints();      // group /api/v1/listings: CreateListing, GetListings, GetListingById, UpdateListing, DeleteListing, PublishListing, ConfirmSale, SuggestPrice
 app.MapReservationsEndpoints();  // group /api/v1: ReserveListing, CancelReservation, GetMemberReservations
 app.MapMessagesEndpoints();
+app.MapOffersEndpoints();     // group /api/v1: MakeOffer, RespondToOffer, GetMyOffers
 
 await app.RunAsync();
 

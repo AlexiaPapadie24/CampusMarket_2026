@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213110807_AddMessageReadAt";
+    public override string LastMigrationId => "20261214010000_AddOffers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -127,6 +127,49 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("SenderId");
 
                 b.ToTable("Messages");
+            });
+
+        modelBuilder.Entity("CampusMarket.Api.Domain.Offer", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("BuyerId")
+                    .HasColumnType("TEXT");
+
+                b.Property<decimal?>("CounterAmount")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("ListingId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("SellerId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("BuyerId");
+
+                b.HasIndex("ListingId");
+
+                b.HasIndex("SellerId");
+
+                b.ToTable("Offers");
             });
 
         modelBuilder.Entity("CampusMarket.Api.Domain.Reservation", b =>
