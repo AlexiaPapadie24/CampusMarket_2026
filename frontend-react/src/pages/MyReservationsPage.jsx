@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { cancelReservation, getListing, getMyReservations } from "../api.js";
 import { flyerLook } from "../constants.js";
@@ -23,7 +23,7 @@ export default function MyReservationsPage() {
         return () => clearInterval(timer);
     }, []);
 
-    async function load() {
+    const load = useCallback(async () => {
         if (!memberId) return;
         try {
             const list = asList(await getMyReservations());
@@ -40,13 +40,13 @@ export default function MyReservationsPage() {
         } finally {
             setLoaded(true);
         }
-    }
+    }, [memberId]);
 
     useEffect(() => {
         setReservations([]);
         setLoaded(false);
         void load();
-    }, [memberId]);
+    }, [load, memberId]);
 
     async function onCancel(reservation) {
         if (!window.confirm("Cancel this reservation? The listing becomes available to other buyers.")) return;
