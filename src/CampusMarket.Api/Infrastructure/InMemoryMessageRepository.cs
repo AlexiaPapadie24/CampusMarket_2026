@@ -82,4 +82,5 @@ public sealed class InMemoryMessageRepository : IMessageRepository
 
         return Task.CompletedTask;
     }
+
 }

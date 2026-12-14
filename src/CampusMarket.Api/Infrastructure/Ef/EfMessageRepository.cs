@@ -66,4 +66,5 @@ public sealed class EfMessageRepository : IMessageRepository
         foreach (var message in unreadMessages)
             message.MarkAsRead(readAt);
     }
+
 }
