@@ -16,7 +16,7 @@ public sealed class MessagesEndpointsTests
         await using var factory = await EfCoreApiFactory.CreateAsync();
         var seller = await factory.CreateMemberAsync("Seller Maria", "seller-chat@example.edu");
         var buyer = await factory.CreateMemberAsync("Buyer Andrei", "buyer-chat@example.edu");
-        var listingId = await CreateListingAsync(factory.Client, seller.Id);
+        var listingId = await CreateListingAsync(seller.Client);
 
         using var send1 = await buyer.Client.PostAsJsonWithCsrfAsync($"/api/v1/listings/{listingId}/messages", new
         {
@@ -78,12 +78,42 @@ public sealed class MessagesEndpointsTests
     }
 
     [Fact]
+    public async Task Given_TwoBuyersMessagingOneListing_When_GettingMessages_Then_ReturnsOnlyCurrentBuyersConversation()
+    {
+        await using var factory = await EfCoreApiFactory.CreateAsync();
+        var seller = await factory.CreateMemberAsync("Seller Privacy", "seller-message-filter@example.edu");
+        var firstBuyer = await factory.CreateMemberAsync("Buyer One", "buyer-one-message-filter@example.edu");
+        var secondBuyer = await factory.CreateMemberAsync("Buyer Two", "buyer-two-message-filter@example.edu");
+        var listingId = await CreateListingAsync(seller.Client);
+
+        using var firstMessage = await firstBuyer.Client.PostAsJsonWithCsrfAsync(
+            $"/api/v1/listings/{listingId}/messages",
+            new { body = "First buyer's private conversation." });
+        using var secondMessage = await secondBuyer.Client.PostAsJsonWithCsrfAsync(
+            $"/api/v1/listings/{listingId}/messages",
+            new { body = "Second buyer's private conversation." });
+        Assert.Equal(HttpStatusCode.Created, firstMessage.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, secondMessage.StatusCode);
+
+        using var response = await firstBuyer.Client.GetAsync($"/api/v1/listings/{listingId}/messages");
+
+        var responseBody = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.OK,
+            $"Expected 200 OK, received {(int)response.StatusCode}: {responseBody}");
+        using var messagesDocument = JsonDocument.Parse(responseBody);
+        var messages = messagesDocument.RootElement;
+        var message = Assert.Single(messages.EnumerateArray());
+        Assert.Equal(firstBuyer.Id, message.GetProperty("senderId").GetGuid());
+        Assert.Equal("First buyer's private conversation.", message.GetProperty("body").GetString());
+    }
+
+    [Fact]
     public async Task Given_EmptyMessage_When_Posting_Then_ReturnsBadRequest()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
         var seller = await factory.CreateMemberAsync("Seller Two", "seller2-chat@example.edu");
         var buyer = await factory.CreateMemberAsync("Buyer Two", "buyer2-chat@example.edu");
-        var listingId = await CreateListingAsync(factory.Client, seller.Id);
+        var listingId = await CreateListingAsync(seller.Client);
 
         using var response = await buyer.Client.PostAsJsonWithCsrfAsync($"/api/v1/listings/{listingId}/messages", new
         {
@@ -117,7 +147,7 @@ public sealed class MessagesEndpointsTests
     }
 
     [Fact]
-    public async Task GivenExistingDatabaseWithoutMessagesTable_WhenInitializing_ThenAddsTableWithoutRemovingMembers()
+    public async Task GivenExistingEnsureCreatedDatabase_WhenMigrating_ThenAddsMessagesAndKeepsMembers()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
         await factory.CreateMemberAsync("Existing Member", "existing-member@example.edu");
@@ -125,6 +155,14 @@ public sealed class MessagesEndpointsTests
         await using var scope = factory.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<CampusMarket.Api.Infrastructure.Ef.AppDbContext>();
         await database.Database.ExecuteSqlRawAsync("""DROP TABLE "Messages";""");
+        await database.Database.ExecuteSqlRawAsync("""DROP TABLE "AspNetRoleClaims";""");
+        await database.Database.ExecuteSqlRawAsync("""DROP TABLE "AspNetUserClaims";""");
+        await database.Database.ExecuteSqlRawAsync("""DROP TABLE "AspNetUserLogins";""");
+        await database.Database.ExecuteSqlRawAsync("""DROP TABLE "AspNetUserRoles";""");
+        await database.Database.ExecuteSqlRawAsync("""DROP TABLE "AspNetUserTokens";""");
+        await database.Database.ExecuteSqlRawAsync("""DROP TABLE "AspNetRoles";""");
+        await database.Database.ExecuteSqlRawAsync("""DROP TABLE "AspNetUsers";""");
+        await database.Database.ExecuteSqlRawAsync("""DROP TABLE "__EFMigrationsHistory";""");
 
         var initializer = new CampusMarket.Api.Infrastructure.Ef.EfDatabaseInitializer(
             factory.Services.GetRequiredService<IServiceScopeFactory>());
@@ -132,10 +170,11 @@ public sealed class MessagesEndpointsTests
 
         Assert.Equal(1, await database.Members.CountAsync());
         Assert.Empty(await database.Messages.ToListAsync());
+        Assert.Equal(5, (await database.Database.GetAppliedMigrationsAsync()).Count()); // + AddOffers
     }
 
     [Fact]
-    public async Task GivenExistingMessagesTableWithoutReadAt_WhenInitializing_ThenAddsReadAtColumn()
+    public async Task GivenExistingMessagesTableWithoutReadAt_WhenMigrating_ThenAddsReadAtColumn()
     {
         await using var factory = await EfCoreApiFactory.CreateAsync();
 
@@ -153,6 +192,7 @@ public sealed class MessagesEndpointsTests
                 "SentAt" TEXT NOT NULL
             );
             """);
+        await database.Database.ExecuteSqlRawAsync("""DROP TABLE "__EFMigrationsHistory";""");
 
         var initializer = new CampusMarket.Api.Infrastructure.Ef.EfDatabaseInitializer(
             factory.Services.GetRequiredService<IServiceScopeFactory>());
@@ -176,11 +216,10 @@ public sealed class MessagesEndpointsTests
         }
     }
 
-    private static async Task<Guid> CreateListingAsync(HttpClient client, Guid sellerId)
+    private static async Task<Guid> CreateListingAsync(HttpClient client)
     {
-        using var response = await client.PostAsJsonAsync("/api/v1/listings", new
+        using var response = await client.PostAsJsonWithCsrfAsync("/api/v1/listings", new
         {
-            sellerId,
             title = "Manual Fizica",
             category = "Textbooks",
             condition = "Good",

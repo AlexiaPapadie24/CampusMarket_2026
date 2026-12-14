@@ -1,10 +1,12 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 using CampusMarket.Api.Features.Auth;
+using CampusMarket.Api.Features.Offers;
 using CampusMarket.Api.Features.Listings;
 using CampusMarket.Api.Features.Listings.SuggestPrice;
 using CampusMarket.Api.Features.Members;
 using CampusMarket.Api.Features.Messages;
+using CampusMarket.Api.Features.Reservations;
 using CampusMarket.Api.Features.Reservations.CancelReservation;
 using CampusMarket.Api.Features.Reservations.GetMemberReservations;
 using CampusMarket.Api.Features.Reservations.ReserveListing;
@@ -29,6 +31,9 @@ builder.AddPersistence();
 // Browser authentication uses Identity-backed SQLite accounts and cookie sessions.
 builder.Services.AddAuthServices(builder.Configuration, builder.Environment);
 
+// Unhandled failures become RFC 7807 ProblemDetails instead of leaking stack traces.
+builder.Services.AddProblemDetails();
+
 // Members: every handler registered against its CQRS interface.
 builder.Services.AddMembersHandlers();
 
@@ -42,6 +47,9 @@ builder.Services.AddScoped<MessagesHandler>();
 
 // Listings: every handler registered against its CQRS interface.
 builder.Services.AddListingsHandlers();
+
+// Offers: price negotiation between a buyer and a seller.
+builder.Services.AddOffersHandlers();
 
 // CORS — only the frontend origins listed in appsettings.json (Cors:AllowedOrigins) may call the API.
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
@@ -63,6 +71,15 @@ if (!app.Environment.IsDevelopment())
 // Load the ML.NET artifact once at startup. A missing or invalid file degrades to the baseline.
 _ = app.Services.GetRequiredService<IPriceSuggester>();
 
+app.UseExceptionHandler();
+
+// HTTPS and HSTS are enforced outside Development; local HTTP development keeps working.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+
 app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();
@@ -72,10 +89,9 @@ app.UseAuthorization();
 app.MapAuthEndpoints();
 app.MapMembersEndpoints(app.Environment.IsDevelopment());
 app.MapListingsEndpoints();      // group /api/v1/listings: CreateListing, GetListings, GetListingById, UpdateListing, DeleteListing, PublishListing, ConfirmSale, SuggestPrice
-app.MapReserveListingEndpoint();
-app.MapGetMemberReservationsEndpoint();
-app.MapCancelReservationEndpoint();
+app.MapReservationsEndpoints();  // group /api/v1: ReserveListing, CancelReservation, GetMemberReservations
 app.MapMessagesEndpoints();
+app.MapOffersEndpoints();     // group /api/v1: MakeOffer, RespondToOffer, GetMyOffers
 
 await app.RunAsync();
 

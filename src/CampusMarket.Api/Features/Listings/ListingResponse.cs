@@ -1,9 +1,12 @@
 using CampusMarket.Api.Domain;
 
-namespace CampusMarket.Api.Features.Listings.GetListingById;
+namespace CampusMarket.Api.Features.Listings;
 
-/// <summary>Body returned by GET /api/v1/listings/{id} (200 OK).</summary>
-public sealed record GetListingByIdResponse(
+/// <summary>
+/// The full view of one listing, returned by GET /listings/{id}, POST /listings/{id}/publish
+/// and POST /listings/{id}/confirm-sale (200 OK). One shared record instead of three identical copies.
+/// </summary>
+public sealed record ListingResponse(
     Guid Id,
     Guid SellerId,
     string Title,
@@ -16,7 +19,7 @@ public sealed record GetListingByIdResponse(
     decimal? SoldPrice,
     int Version)
 {
-    public static GetListingByIdResponse FromDomain(Listing listing) => new(
+    public static ListingResponse FromDomain(Listing listing) => new(
         listing.Id,
         listing.SellerId,
         listing.Title,

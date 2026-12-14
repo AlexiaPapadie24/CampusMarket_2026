@@ -1,5 +1,6 @@
 using CampusMarket.Api.Common;
 using CampusMarket.Api.Common.Cqrs;
+using CampusMarket.Api.Features.Auth;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace CampusMarket.Api.Features.Listings.ConfirmSale;
@@ -9,18 +10,23 @@ public static class ConfirmSaleEndpoint
     // POST /api/v1/listings/{id}/confirm-sale
     public static RouteGroupBuilder MapConfirmSaleEndpoint(this RouteGroupBuilder group)
     {
-        group.MapPost("{id:guid}/confirm-sale", HandleAsync);
+        group.MapPost("{id:guid}/confirm-sale", HandleAsync).AddEndpointFilter<AntiforgeryEndpointFilter>();
         return group;
     }
 
-    private static async Task<Results<Ok<ConfirmSaleResponse>, BadRequest<ErrorPayload>, JsonHttpResult<ErrorPayload>, NotFound<ErrorPayload>, Conflict<ErrorPayload>>>
+    // internal (not private) so the unit tests can call it directly, e.g. with no signed-in user.
+    internal static async Task<Results<Ok<ListingResponse>, BadRequest<ErrorPayload>, JsonHttpResult<ErrorPayload>, NotFound<ErrorPayload>, Conflict<ErrorPayload>, UnauthorizedHttpResult>>
         HandleAsync(
             Guid id,
             ConfirmSaleRequest request,
-            ICommandHandler<ConfirmSaleCommand, ConfirmSaleResponse> handler,
+            HttpContext context,
+            ICommandHandler<ConfirmSaleCommand, ListingResponse> handler,
             CancellationToken cancellationToken)
     {
-        var command = new ConfirmSaleCommand(id, request.SellerId, request.SoldPrice);
+        if (!context.User.TryGetMemberId(out var sellerId))
+            return TypedResults.Unauthorized();
+
+        var command = new ConfirmSaleCommand(id, sellerId, request.SoldPrice);
         var result = await handler.HandleAsync(command, cancellationToken);
 
         if (result.IsSuccess)

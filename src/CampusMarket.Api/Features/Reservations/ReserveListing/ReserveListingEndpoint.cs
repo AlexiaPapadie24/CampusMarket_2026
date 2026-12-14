@@ -5,26 +5,26 @@ namespace CampusMarket.Api.Features.Reservations.ReserveListing;
 
 public static class ReserveListingEndpoint
 {
-    public static IEndpointRouteBuilder MapReserveListingEndpoint(this IEndpointRouteBuilder app)
+    // POST /api/v1/listings/{id}/reservations
+    public static RouteGroupBuilder MapReserveListingEndpoint(this RouteGroupBuilder group)
     {
-        app.MapPost(ApiRoutes.For("/listings/{id:guid}/reservations"), async (
-            Guid id,
-            HttpContext context,
-            ReserveListingHandler handler,
-            CancellationToken cancellationToken) =>
-        {
-            if (!context.User.TryGetMemberId(out var buyerId))
-                return TypedResults.Unauthorized();
+        group.MapPost("listings/{id:guid}/reservations", HandleAsync)
+            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+        return group;
+    }
 
-            var command = new ReserveListingCommand(id, buyerId);
-            var result = await handler.HandleAsync(command, cancellationToken);
+    private static async Task<IResult> HandleAsync(
+        Guid id,
+        HttpContext context,
+        ReserveListingHandler handler,
+        CancellationToken cancellationToken)
+    {
+        if (!context.User.TryGetMemberId(out var buyerId))
+            return TypedResults.Unauthorized();
 
-            return result.ToHttpResult(reservation =>
-                Results.Created(ApiRoutes.For($"/reservations/{reservation.Id}"), reservation));
-        })
-        .RequireAuthorization()
-        .AddEndpointFilter<AntiforgeryEndpointFilter>();
+        var result = await handler.HandleAsync(new ReserveListingCommand(id, buyerId), cancellationToken);
 
-        return app;
+        return result.ToHttpResult(reservation =>
+            Results.Created(ApiRoutes.For($"/reservations/{reservation.Id}"), reservation));
     }
 }

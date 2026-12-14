@@ -29,17 +29,17 @@ last one: residual lines that coverlet cannot exclude individually.
 | 7 | `System.Text.RegularExpressions.Generated.*` | `Exclude` | Source-generated regex implementation, not hand-written. |
 | 8 | `GeneratedCodeAttribute`, `CompilerGeneratedAttribute` | `ExcludeByAttribute` | Compiler-synthesised members (record members, async state machines). |
 | 9 | `**/obj/**/*.cs` | `ExcludeByFile` | Build-generated sources under `obj/` (assembly attributes and generated files); not source code. |
-| 10 | `CreateListingHandler.cs:55`, `CreateMemberHandler.cs:35`, `UpdateMemberHandler.cs:38` | not configurable | Defensive re-checks after the slice validators. Each validator applies the same rules as the domain factory/update method, so these branches are unreachable through the handlers. They are kept as guards and are the main uncovered business lines in the unit scope. The remaining uncovered lines are `SuggestPriceHandler`/`MlNetPriceSuggester` const declarations (inlined by the compiler) and the defensive `float.IsFinite` guard in `MlNetPriceSuggester`, which a valid trained model does not hit. Both condition switches and the model/metadata paths are covered. |
+| 10 | `CreateListingHandler.cs:55`, `CreateMemberHandler.cs:35`, `UpdateMemberHandler.cs:38` | not configurable | Defensive re-checks after the slice validators. Each validator applies the same rules as the domain factory/update method, so these branches are unreachable through the handlers. They are kept as guards and are the main uncovered business lines in the unit scope. The remaining uncovered lines are `SuggestPriceHandler`, `ComparableSalesEstimator` and `MlNetPriceSuggester` const declarations (inlined by the compiler) and the defensive `float.IsFinite` guard in `MlNetPriceSuggester`, which a valid trained model does not hit. The model/metadata paths, the log-target conversion, the comparable estimator branches and the fallback paths are covered. |
 
 ## ML schema and trainer
 
-`src/CampusMarket.Ml` contains only the ML.NET schema and metadata shared by the API and the
-trainer. `tools/CampusMarket.ModelTrainer` is a developer tool that produces the model artifact; it
-is not part of the API runtime. Both are outside the `[CampusMarket.Api]*` coverlet scope, and
-Sonar's `sonar.coverage.exclusions` also excludes them so the quality gate measures the API and the
-tests that exercise it. The runtime adapter `MlNetPriceSuggester` stays in the API scope and is
-covered by unit tests for missing/invalid artifacts and by the integration test that loads the real
-model.
+`src/CampusMarket.Ml` contains the ML.NET schema, metadata and the read-only `RealSalesReader` shared
+by the API and the trainer. `tools/CampusMarket.ModelTrainer` is a developer tool that produces the
+model artifact; it is not part of the API runtime. Both are outside the `[CampusMarket.Api]*` coverlet
+scope, and Sonar's `sonar.coverage.exclusions` also excludes them so the quality gate measures the API
+and the tests that exercise it. The reader is still covered by unit tests that create temporary SQLite
+databases. The runtime adapter `MlNetPriceSuggester` stays in the API scope and is covered by unit
+tests for missing/invalid artifacts and by the integration test that loads the real model.
 
 ## DTOs and mapping classes
 
@@ -53,11 +53,11 @@ excluding them would hide real coverage instead of protecting the metric.
 
 | Scope | Lines | Branches | Methods | Tests |
 |---|---:|---:|---:|---:|
-| **Unit** | **99.64%** (1672/1678) | **97.52%** (551/565) | **99.46%** | 413 |
-| Integration | 73.62% (2007/2726) | 50.33% (378/751) | 76.89% | 53 |
-| Combined | **95.7%** (2610/2726) | **88.4%** (664/751) | **95.2%** (301/316) | 466 |
+| **Unit** | **99.56%** (1603/1610) | **97.66%** (585/599) | **98.98%** (196/198) | 443 |
+| Integration | 73.40% (1860/2534) | 51.07% (404/791) | 76.59% (252/329) | 58 |
+| Combined | **95.8%** (2430/2534) | **89.0%** (704/791) | **95.1%** (313/329) | 501 |
 
-The integration and combined scopes are lower because the integration suite has 53 end-to-end tests;
+The integration and combined scopes are lower because the integration suite has 58 end-to-end tests;
 they cover the main EF Core/HTTP paths (including R8 concurrency), the price-suggestion contract and
 the persistence-provider registration switches, not every branch. The unit scope is the number the
 unit-testing deliverable reports.

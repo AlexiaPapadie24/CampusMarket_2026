@@ -81,10 +81,12 @@ public sealed class MessagesHandler
         if (memberId == Guid.Empty)
             return Result<IReadOnlyList<MessageResponse>>.Failure(Error.Validation("Sign in to view messages.", "Message.MemberRequired"));
 
-        var messages = await _messages.GetByListingAndMemberAsync(listingId, memberId, cancellationToken);
-        var visible = messages.Select(ToResponse).ToList();
+        var visible = await _messages.GetForListingAndMemberAsync(listingId, memberId, cancellationToken);
+        var responses = visible
+            .Select(ToResponse)
+            .ToList();
 
-        return Result<IReadOnlyList<MessageResponse>>.Success(visible);
+        return Result<IReadOnlyList<MessageResponse>>.Success(responses);
     }
 
     public async Task<Result<IReadOnlyList<MessageConversationResponse>>> GetConversationsAsync(

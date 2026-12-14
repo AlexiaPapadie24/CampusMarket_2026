@@ -1,75 +1,5 @@
-// One place for every HTTP call to the API.
-// The API returns errors as { code, message }; we turn them into an Error with a readable message.
-// The Error also carries status, code and apiMessage so the screens can show friendly texts.
-const API_URL = "http://localhost:5080/api/v1";
-const API_UNREACHABLE_MESSAGE = "The API could not be reached. Check that it is running at http://localhost:5080.";
-
-const HTTP_ERROR_MESSAGES = {
-    400: "Some of the information is invalid.",
-    401: "Please sign in and try again.",
-    403: "You do not have permission to perform this action.",
-    404: "The requested item could not be found.",
-    409: "This action conflicts with the current data.",
-    429: "Too many attempts. Please wait a moment and try again.",
-    503: "This service is temporarily unavailable."
-};
-
-function fail(message, status, code, apiMessage) {
-    const error = new Error(message);
-    error.status = status;
-    error.code = code || null;
-    error.apiMessage = apiMessage || null;
-    return error;
-}
-
-async function request(method, path, body) {
-    const isAuthRequest = path.startsWith("/auth/");
-    const isMessageRequest = path.includes("/messages");
-    const isReservationRequest = path.includes("/reservations");
-    const usesSession = isAuthRequest || isMessageRequest || isReservationRequest;
-    const needsAntiforgery = isAuthRequest || ((isMessageRequest || isReservationRequest) && !["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase()));
-    const options = { method, headers: {} };
-    if (usesSession) options.credentials = "include";
-
-    if (needsAntiforgery && !["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase())) {
-        let csrfResponse;
-        try {
-            csrfResponse = await fetch(API_URL + "/auth/csrf", {
-                method: "GET",
-                credentials: "include",
-                cache: "no-store"
-            });
-        } catch {
-            throw new Error(API_UNREACHABLE_MESSAGE);
-        }
-
-        if (!csrfResponse.ok) {
-            throw new Error("Could not establish a secure request. Refresh the page and try again.");
-        }
-
-        const csrf = await csrfResponse.json();
-        options.headers["X-CSRF-TOKEN"] = csrf.requestToken;
-    }
-
-    if (body !== undefined) {
-        options.headers["Content-Type"] = "application/json";
-        options.body = JSON.stringify(body);
-    }
-    let response;
-    try {
-        response = await fetch(API_URL + path, options);
-    } catch {
-        throw fail(API_UNREACHABLE_MESSAGE, 0, "Network.Unreachable");
-    }
-    if (response.status === 204) return null;
-    const data = await response.json().catch(() => null);
-    if (!response.ok) {
-        const prefix = HTTP_ERROR_MESSAGES[response.status] || "The request failed.";
-        const apiMessage = data && data.message ? data.message : null;
-        throw fail(apiMessage ? prefix + " " + apiMessage : prefix, response.status, data && data.code, apiMessage);
-    }
-    return data;
-}
+// Keep endpoint paths and payloads here. Shared HTTP, CSRF, and error handling lives in api/httpClient.js.
+import { request } from "./api/httpClient.js";
 
 // ---------- Members ----------
 export const getMembers = () => request("GET", "/members");
@@ -101,10 +31,10 @@ export const suggestPrice = (data) => request("POST", "/listings/price-suggestio
 export const createListing = (listing) => request("POST", "/listings", listing);
 export const updateListing = (id, listing) => request("PUT", "/listings/" + id, listing);
 export const deleteListing = (id) => request("DELETE", "/listings/" + id);
-export const publishListing = (id, sellerId) => request("POST", "/listings/" + id + "/publish", { sellerId });
-export const unpublishListing = (id, sellerId) => request("POST", "/listings/" + id + "/unpublish", { sellerId });
-export const confirmSale = (id, sellerId, soldPrice) =>
-    request("POST", "/listings/" + id + "/confirm-sale", { sellerId, soldPrice });
+// The seller is the signed-in member: the API reads it from the session cookie, not from the body.
+export const publishListing = (id) => request("POST", "/listings/" + id + "/publish");
+export const unpublishListing = (id) => request("POST", "/listings/" + id + "/unpublish");
+export const confirmSale = (id, soldPrice) => request("POST", "/listings/" + id + "/confirm-sale", { soldPrice });
 
 // ---------- Reservations (T7) ----------
 export const getMyReservations = () => request("GET", "/me/reservations");
@@ -112,6 +42,14 @@ export const reserveListing = (listingId) =>
     request("POST", "/listings/" + listingId + "/reservations");
 export const cancelReservation = (reservationId) =>
     request("POST", "/reservations/" + reservationId + "/cancel");
+
+// ---------- Offers (price negotiation) ----------
+// The buyer or seller is the signed-in member: the API reads it from the session cookie.
+export const getMyOffers = () => request("GET", "/me/offers");
+export const makeOffer = (listingId, amount) => request("POST", "/listings/" + listingId + "/offers", { amount });
+export const acceptOffer = (offerId) => request("POST", "/offers/" + offerId + "/accept");
+export const rejectOffer = (offerId) => request("POST", "/offers/" + offerId + "/reject");
+export const counterOffer = (offerId, amount) => request("POST", "/offers/" + offerId + "/counter", { amount });
 
 // ---------- Messages (Buyer-Seller Chat) ----------
 export const getListingMessages = (listingId) =>

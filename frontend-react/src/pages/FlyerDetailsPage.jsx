@@ -3,9 +3,11 @@ import { Link, useOutletContext, useParams } from "react-router-dom";
 import { getListing } from "../api.js";
 import { categoryOf, discount, formatPrice } from "../constants.js";
 import ReservePanel from "../components/ReservePanel.jsx";
+import OfferPanel from "../components/OfferPanel.jsx";
 
 // T4 — Details of one listing, drawn as a big flyer. The id comes from the address: /board/:id
 // T7 — With the reserve panel under it. After a reservation the listing is loaded again.
+// Offers — a signed-in buyer can also offer a lower price; an accepted offer reserves the flyer.
 export default function FlyerDetailsPage() {
     const { id } = useParams();
     const { memberId, members } = useOutletContext();
@@ -75,6 +77,9 @@ export default function FlyerDetailsPage() {
                 </div>
             )}
             <ReservePanel listing={listing} onChanged={loadListing} />
+            {memberId && !isSeller && listing.status !== "Draft" && listing.status !== "Sold" && (
+                <OfferPanel listing={listing} memberId={memberId} onChanged={loadListing} />
+            )}
         </section>
     );
 }

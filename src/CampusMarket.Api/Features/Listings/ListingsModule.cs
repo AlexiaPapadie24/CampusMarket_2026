@@ -19,10 +19,10 @@ public static class ListingsModule
         services.AddScoped<ICommandHandler<CreateListingCommand, CreateListingResponse>, CreateListingHandler>();
         services.AddScoped<ICommandHandler<UpdateListingCommand, UpdateListingResponse>, UpdateListingHandler>();
         services.AddScoped<ICommandHandler<DeleteListingCommand>, DeleteListingHandler>();
-        services.AddScoped<ICommandHandler<PublishListingCommand, PublishListingResponse>, PublishListingHandler>();
+        services.AddScoped<ICommandHandler<PublishListingCommand, ListingResponse>, PublishListingHandler>();
         services.AddScoped<ICommandHandler<UnpublishListingCommand, UnpublishListingResponse>, UnpublishListingHandler>();
-        services.AddScoped<ICommandHandler<ConfirmSaleCommand, ConfirmSaleResponse>, ConfirmSaleHandler>();
-        services.AddScoped<IQueryHandler<GetListingByIdQuery, GetListingByIdResponse>, GetListingByIdHandler>();
+        services.AddScoped<ICommandHandler<ConfirmSaleCommand, ListingResponse>, ConfirmSaleHandler>();
+        services.AddScoped<IQueryHandler<GetListingByIdQuery, ListingResponse>, GetListingByIdHandler>();
         services.AddScoped<IQueryHandler<GetListingsQuery, GetListingsResponse>, GetListingsHandler>();
         services.AddSingleton<IPriceSuggester, MlNetPriceSuggester>();
         services.AddScoped<IQueryHandler<SuggestPriceQuery, SuggestPriceResponse>, SuggestPriceHandler>();

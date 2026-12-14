@@ -32,19 +32,26 @@ public class SuggestPriceHandlerTests
     private static Listing ListingWithPrice(
         decimal price,
         Category category = Category.Laptops,
-        decimal? originalPrice = null)
+        Condition condition = Condition.Good,
+        decimal? originalPrice = null,
+        int ageInMonths = 12)
         => Listing.CreateDraft(
             Guid.NewGuid(),
             "Comparable listing",
             category,
-            Condition.Good,
+            condition,
             Money.Create(price).Value,
             Money.Create(originalPrice ?? price * 2).Value,
-            12).Value;
+            ageInMonths).Value;
 
-    private static Listing SoldListing(decimal soldPrice, Category category = Category.Laptops)
+    private static Listing SoldListing(
+        decimal soldPrice,
+        Category category = Category.Laptops,
+        Condition condition = Condition.Good,
+        decimal? originalPrice = null,
+        int ageInMonths = 12)
     {
-        var listing = ListingWithPrice(soldPrice, category);
+        var listing = ListingWithPrice(soldPrice, category, condition, originalPrice, ageInMonths);
         listing.Publish();
         var reservation = listing.Reserve(Guid.NewGuid(), Now).Value;
         listing.MarkSold(reservation, Money.Create(soldPrice).Value);
@@ -75,6 +82,23 @@ public class SuggestPriceHandlerTests
         (result.Value.Rmse).Should().Be(100m);
         (result.Value.Min).Should().Be(999_900m);
         (result.Value.Max).Should().Be(1_000_000m);
+    }
+
+    [Fact]
+    public async Task Given_ModelAndRealSoldListings_When_SuggestingPrice_Then_ModelStaysPrimary()
+    {
+        await _listings.AddAsync(SoldListing(100m, originalPrice: 3500m, ageInMonths: 24));
+        await _listings.AddAsync(SoldListing(200m, originalPrice: 3500m, ageInMonths: 24));
+
+        var result = await Handler(new PriceSuggestion(1000m, 100m)).HandleAsync(Query());
+
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.SuggestedPrice).Should().Be(1000m);
+        (result.Value.Rmse).Should().Be(100m);
+        (result.Value.Min).Should().Be(900m);
+        (result.Value.Max).Should().Be(1100m);
+        (result.Value.Mode).Should().Be("model");
+        (result.Value.SampleSize).Should().Be(0);
     }
 
     [Fact]
@@ -110,8 +134,8 @@ public class SuggestPriceHandlerTests
     [Fact]
     public async Task Given_SuggestPrice_When_SoldListingsExist_Then_UsesTheirAverageAndRmse()
     {
-        await _listings.AddAsync(SoldListing(100m));
-        await _listings.AddAsync(SoldListing(200m));
+        await _listings.AddAsync(SoldListing(100m, originalPrice: 3500m, ageInMonths: 24));
+        await _listings.AddAsync(SoldListing(200m, originalPrice: 3500m, ageInMonths: 24));
 
         var result = await Handler().HandleAsync(Query());
 
@@ -134,8 +158,8 @@ public class SuggestPriceHandlerTests
         decimal expectedMin,
         decimal expectedMax)
     {
-        await _listings.AddAsync(SoldListing(100m));
-        await _listings.AddAsync(SoldListing(200m));
+        await _listings.AddAsync(SoldListing(100m, originalPrice: 3500m, ageInMonths: 24));
+        await _listings.AddAsync(SoldListing(200m, originalPrice: 3500m, ageInMonths: 24));
 
         var result = await Handler().HandleAsync(Query(condition: condition));
 
@@ -167,6 +191,22 @@ public class SuggestPriceHandlerTests
         (result.IsSuccess).Should().BeTrue();
         (result.Value.SuggestedPrice).Should().Be(expectedPrice);
         (result.Value.SampleSize).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Given_ActiveListingInNewCondition_When_QueryIsGood_Then_AdjustsItDown()
+    {
+        var active = ListingWithPrice(115m, condition: Condition.New, originalPrice: 230m);
+        active.Publish();
+        await _listings.AddAsync(active);
+
+        var result = await Handler().HandleAsync(Query(condition: Condition.Good));
+
+        (result.IsSuccess).Should().BeTrue();
+        (result.Value.SuggestedPrice).Should().Be(100m);
+        (result.Value.Rmse).Should().Be(15m);
+        (result.Value.Mode).Should().Be("baseline");
+        (result.Value.SampleSize).Should().Be(1);
     }
 
     [Fact]
