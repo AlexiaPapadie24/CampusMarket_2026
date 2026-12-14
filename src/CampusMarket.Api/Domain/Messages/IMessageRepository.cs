@@ -11,4 +11,5 @@ public interface IMessageRepository
         Guid senderId,
         DateTimeOffset readAt,
         CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Message>> GetByListingAndMemberAsync(Guid listingId, Guid memberId, CancellationToken cancellationToken = default);
 }

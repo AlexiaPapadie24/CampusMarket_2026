@@ -65,4 +65,17 @@ public sealed class InMemoryMessageRepository : IMessageRepository
 
         return Task.CompletedTask;
     }
+    public Task<IReadOnlyList<Message>> GetByListingAndMemberAsync(
+        Guid listingId,
+        Guid memberId,
+        CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<Message> result = _messages
+            .Where(message => message.ListingId == listingId
+                && (message.SenderId == memberId || message.RecipientId == memberId))
+            .OrderBy(message => message.SentAt)
+            .ToList();
+        return Task.FromResult(result);
+    }
+
 }
