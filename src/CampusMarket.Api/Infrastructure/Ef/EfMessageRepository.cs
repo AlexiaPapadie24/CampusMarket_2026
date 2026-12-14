@@ -66,20 +66,5 @@ public sealed class EfMessageRepository : IMessageRepository
         foreach (var message in unreadMessages)
             message.MarkAsRead(readAt);
     }
-    public async Task<IReadOnlyList<Message>> GetByListingAndMemberAsync(
-        Guid listingId,
-        Guid memberId,
-        CancellationToken cancellationToken = default)
-    {
-        var messages = await _db.Messages
-            .AsNoTracking()
-            .Where(message => message.ListingId == listingId
-                && (message.SenderId == memberId || message.RecipientId == memberId))
-            .ToListAsync(cancellationToken);
-
-        return messages
-            .OrderBy(message => message.SentAt)
-            .ToList();
-    }
 
 }
